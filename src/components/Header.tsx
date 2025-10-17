@@ -32,7 +32,7 @@ const Header: React.FC = () => {
         </div>
 
         {/* Right Icons */}
-        <div className="flex items-center space-x-4">
+        <div className=" items-center space-x-4 hidden lg:flex">
           {/* Notification Bell */}
           <button className="p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors">
             <Bell size={16} />

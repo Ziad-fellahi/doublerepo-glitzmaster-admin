@@ -51,7 +51,7 @@ const Button: React.FC<ButtonProps> = ({
       default:
         "bg-slate-100 hover:bg-slate-200 text-slate-800 hover:text-slate-900  border border-slate-200 ",
       primary:
-        "bg-indigo-100 hover:bg-indigo-500 text-indigo-800 hover:text-indigo-100  border border-slate-200 ",
+        "bg-indigo-200 hover:bg-indigo-300 text-indigo-800 hover:text-indigo-900  border border-slate-200 ",
       secondary:
         "bg-neutral-100 hover:bg-neutral-200 text-neutral-700 hover:text-neutral-800  border border-slate-200 ",
       success:
