@@ -2,12 +2,19 @@ import React from "react";
 import { Bell, Search } from "lucide-react";
 
 const Header: React.FC = () => {
+  const today = new Date().toLocaleDateString("fr-FR", {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+
   return (
     <div className="bg-white  border-gray-100 px-4 lg:px-6 py-4">
       <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between space-y-4 lg:space-y-0">
         {/* Date */}
-        <div className="flex items-center space-x-2 text-gray-600">
-          <span className="font-bold">October 19, 2021</span>
+        <div className="flex items-center space-x-2 text-gray-900">
+          <span className="font-bold capitalize">{today}</span>
         </div>
 
         {/* Search Bar */}

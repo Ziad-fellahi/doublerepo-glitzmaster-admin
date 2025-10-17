@@ -1,6 +1,8 @@
 "use client";
 import React from "react";
-import { DoorOpen, School, CreditCard } from "lucide-react";
+import { DoorOpen, School, CreditCard, User, Headset } from "lucide-react";
+import Button from "./Button";
+import Image from "next/image";
 
 interface SidebarProps {
   activeTab: string;
@@ -11,18 +13,19 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, onTabChange }) => {
   const menuItems = [
     { id: "schools", label: "Auto Écoles", icon: <School size={16} /> },
     { id: "payments", label: "Paiments", icon: <CreditCard size={16} /> },
+    { id: "leads", label: "Leads", icon: <User size={16} /> },
+    {
+      id: "serviceClient",
+      label: "Service Clients",
+      icon: <Headset size={16} />,
+    },
   ];
 
   return (
     <div className="w-64 bg-white h-screen  flex flex-col">
       {/* Logo */}
       <div className="p-6  border-gray-100">
-        <div className="flex items-center space-x-2">
-          <div className="w-8 h-8 bg-gradient-to-br from-indigo-500 to-blue-600 rounded-lg flex items-center justify-center">
-            <span className="text-white font-bold text-sm">U</span>
-          </div>
-          <span className="text-xl font-bold text-gray-800">untlip</span>
-        </div>
+        <Image src="/logos/logo.svg" alt="logo" width={100} height={100} />
       </div>
 
       {/* Navigation Menu */}
@@ -30,17 +33,14 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, onTabChange }) => {
         <ul className="space-y-2">
           {menuItems.map((item) => (
             <li key={item.id}>
-              <button
+              <Button
                 onClick={() => onTabChange(item.id)}
-                className={`w-full flex items-center space-x-3 px-4 py-3 rounded-lg text-left transition-colors ${
-                  activeTab === item.id
-                    ? "bg-indigo-600 text-white"
-                    : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
-                }`}
+                variant={activeTab === item.id ? "primary" : "ghost"}
+                size="full"
+                icon={item.icon}
               >
-                <span className="text-lg">{item.icon}</span>
-                <span className="font-medium">{item.label}</span>
-              </button>
+                {item.label}
+              </Button>
             </li>
           ))}
         </ul>
@@ -48,12 +48,9 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, onTabChange }) => {
 
       {/* Log Out */}
       <div className="px-4 pb-6">
-        <button className="w-full flex items-center bg-red-100 space-x-3 px-4 py-3 rounded-lg text-left text-gray-600 hover:bg-red-200 hover:text-gray-900 transition-colors">
-          <span className="text-lg">
-            <DoorOpen size={16} />
-          </span>
-          <span className="font-medium">Deconnexion</span>
-        </button>
+        <Button variant="danger" size="full" icon={<DoorOpen size={16} />}>
+          Deconnexion
+        </Button>
       </div>
     </div>
   );

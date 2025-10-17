@@ -18,7 +18,7 @@ const SummaryCard: React.FC<SummaryCardProps> = ({
   icon,
 }) => {
   return (
-    <div className={`${gradient} rounded-xl p-6 shadow-sm`}>
+    <div className={`${gradient} rounded-xl p-4`}>
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-sm font-medium text-gray-600">{title}</h3>
         <span className="text-2xl">{icon}</span>
@@ -40,7 +40,7 @@ const SummaryCards: React.FC = () => {
       title: "New Orders",
       value: "245",
       metric: "Impression - 20%",
-      gradient: "bg-gradient-to-br from-blue-50 to-indigo-50",
+      gradient: "bg-gradient-to-br from-blue-50/80 to-indigo-50/80",
       icon: "📦",
     },
     {
