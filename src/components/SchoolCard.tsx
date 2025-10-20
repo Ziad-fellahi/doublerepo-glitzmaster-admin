@@ -45,7 +45,12 @@ export default function SchoolCard() {
       </div>
 
       <div className="flex flex-row gap-2">
-        <Button size="sm" icon={<Eye size={16} />} className="w-full">
+        <Button
+          size="sm"
+          icon={<Eye size={16} />}
+          className="w-full"
+          link="/school"
+        >
           Voir
         </Button>
         <Button size="sm" icon={<Edit size={16} />} className="w-full">
