@@ -1,4 +1,5 @@
 import TitleHeader from "../TitleHeader";
+import SchoolCard from "../SchoolCard";
 
 export default function SchoolsPage() {
   return (
@@ -7,6 +8,12 @@ export default function SchoolsPage() {
         title="Liste des écoles"
         subtitle="Gérez vos écoles avec notre plateforme"
       />
+
+      <div className="flex flex-col gap-2 pb-20">
+        {[...Array(10)].map((_, index) => (
+          <SchoolCard key={index} />
+        ))}
+      </div>
     </section>
   );
 }
