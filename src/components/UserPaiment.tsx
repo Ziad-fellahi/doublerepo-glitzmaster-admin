@@ -3,7 +3,7 @@ import { Mail } from "lucide-react";
 
 const UserPaiment = () => {
   return (
-    <div className="bg-gray-50 rounded-md p-4 shadow-xs flex flex-row gap-2 items-center justify-between">
+    <div className="bg-gray-50 rounded-md p-4 shadow-xs flex  gap-2 lg:items-center justify-between flex-col lg:flex-row">
       <div className="flex flex-col ">
         <p className="font-semibold">SEPTEMBER</p>
         <p className="text-gray-500">249 €</p>

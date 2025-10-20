@@ -37,7 +37,7 @@ const SchoolPaiment = ({ payment }: SchoolPaimentProps) => {
   };
 
   return (
-    <div className="rounded-md p-4 flex flex-row gap-4 items-center justify-between bg-gray-50">
+    <div className="rounded-md p-4 flex lg:flex-row flex-col gap-4 lg:items-center justify-between bg-gray-50">
       {/* Payment ID and School Info */}
       <div className="flex flex-col min-w-[200px]">
         <p className="text-xs text-gray-500">{payment.id}</p>
@@ -45,7 +45,7 @@ const SchoolPaiment = ({ payment }: SchoolPaimentProps) => {
       </div>
 
       {/* Amount */}
-      <div className="flex flex-col items-end min-w-[100px]">
+      <div className="flex flex-col ">
         <p className="text-xs text-gray-500">Montant</p>
         <p className="font-bold text-lg">
           {payment.amount} {payment.currency || "€"}
@@ -53,7 +53,7 @@ const SchoolPaiment = ({ payment }: SchoolPaimentProps) => {
       </div>
 
       {/* Status */}
-      <div className="flex flex-col items-center min-w-[120px]">
+      <div className="flex flex-col ">
         <p className="text-xs text-gray-500 mb-1">Statut</p>
         {getStatusDisplay(payment.status)}
       </div>

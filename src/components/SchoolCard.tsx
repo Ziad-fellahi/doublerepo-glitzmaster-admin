@@ -5,7 +5,7 @@ import ActionGroupButton from "./ButtonGroups";
 
 export default function SchoolCard() {
   return (
-    <div className="bg-gray-50 rounded-md p-4 shadow-xs flex flex-row gap-2 items-center justify-between">
+    <div className="bg-gray-50 rounded-md p-4 shadow-xs flex lg:flex-row gap-2 lg:items-center justify-between flex-col">
       <Image
         src="/placeHolders/school.svg"
         alt=""

@@ -44,7 +44,7 @@ export default function SchoolPage() {
     <section>
       <Header />
       <main className="max-w-10/12 mx-auto p-2 bg-white">
-        <div className="p-2 flex flex-row gap-4 items-start ">
+        <div className="p-2 flex flex-col lg:flex-row gap-4 items-start ">
           <Image
             src="/placeHolders/school.svg"
             alt=""
@@ -53,7 +53,7 @@ export default function SchoolPage() {
             className="rounded-md shadow-xs"
           />
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 gap-2 lg:grid-cols-2 ">
             <div>
               <p className=" text-gray-500">Nom de l&apos;école</p>
               <p className="font-semibold">Govo Ermont</p>
@@ -86,7 +86,7 @@ export default function SchoolPage() {
           </div>
         </div>
 
-        <div className="p-2 flex flex-row gap-2 items-center justify-start">
+        <div className="p-2 flex flex-col lg:flex-row gap-2 items-center justify-start ">
           <Button size="sm" icon={<Edit size={16} />} variant="primary">
             Modifier
           </Button>
