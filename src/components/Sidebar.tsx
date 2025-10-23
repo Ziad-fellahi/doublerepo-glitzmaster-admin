@@ -67,7 +67,13 @@ const Sidebar: React.FC<SidebarProps> = ({
 
         {/* Logo */}
         <div className="p-6 border-gray-100">
-          <Image src="/logos/logo.svg" alt="logo" width={100} height={100} />
+          <Image
+            src="/logos/logo.svg"
+            alt="logo"
+            width={150}
+            height={150}
+            className="object-contain mx-auto"
+          />
         </div>
 
         {/* Navigation Menu */}

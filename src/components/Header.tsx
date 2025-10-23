@@ -76,7 +76,7 @@ const Header: React.FC = () => {
     <div className="bg-white  border-gray-100 px-4 lg:px-6 py-4">
       <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between space-y-4 lg:space-y-0">
         {/* Date */}
-        <div className="flex items-center space-x-2 text-gray-900">
+        <div className=" items-center space-x-2 text-gray-900 hidden lg:flex">
           <span className="font-bold capitalize">{today}</span>
         </div>
 
