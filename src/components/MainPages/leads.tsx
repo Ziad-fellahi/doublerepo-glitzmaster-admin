@@ -1,7 +1,9 @@
+"use client";
+
 import TitleHeader from "../TitleHeader";
 import { Table } from "../Table";
 import Button from "../Button";
-import { Eye, Pencil, Copy, Phone } from "lucide-react";
+import { Eye, Pencil, Copy, Phone, Search, Download } from "lucide-react";
 import { useState } from "react";
 
 export const STATUS_TRANSLATIONS: { [key: string]: string } = {
@@ -56,13 +58,36 @@ const StatusSelect = ({ lead }: { lead: { status: string } }) => {
 
 export default function LeadsPage() {
   const [selectedFilter, setSelectedFilter] = useState<string>("all");
+  const [searchQuery, setSearchQuery] = useState("");
+
+  const handleExport = () => {
+    // Implement CSV/PDF export
+    console.log("Exporting leads...");
+  };
 
   return (
-    <section className="bg-white rounded-lg p-4 space-y-2">
-      <TitleHeader
-        title="Liste des leads"
-        subtitle="Gérez vos leads avec notre plateforme"
-      />
+    <section className="bg-white rounded-lg p-4 lg:p-6 space-y-4">
+      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+        <TitleHeader
+          title="Liste des leads"
+          subtitle="Gérez vos leads avec notre plateforme"
+        />
+        <Button icon={<Download size={16} />} variant="secondary" size="md" onClick={handleExport}>
+          Exporter
+        </Button>
+      </div>
+
+      {/* Search Bar */}
+      <div className="flex-1 relative">
+        <Search size={18} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
+        <input
+          type="text"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="Rechercher un lead..."
+          className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        />
+      </div>
 
       <div className="flex items-center gap-2 flex-wrap">
         {[

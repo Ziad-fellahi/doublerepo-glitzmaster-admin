@@ -8,10 +8,13 @@ import SchoolsPage from "@/components/MainPages/schools";
 import PaymentsPage from "@/components/MainPages/payments";
 import LeadsPage from "@/components/MainPages/leads";
 import ServiceClientsPage from "@/components/MainPages/serviceClients";
+import DashboardPage from "@/components/MainPages/dashboard";
+import AdminUsersPage from "@/components/MainPages/adminUsers";
+import AdminLogsPage from "@/components/MainPages/adminLogs";
 import Button from "@/components/Button";
 
 export default function Home() {
-  const [activeTab, setActiveTab] = useState("schools");
+  const [activeTab, setActiveTab] = useState("dashboard");
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   return (
@@ -22,6 +25,7 @@ export default function Home() {
         onTabChange={setActiveTab}
         isMobileMenuOpen={isMobileMenuOpen}
         onMobileMenuClose={() => setIsMobileMenuOpen(false)}
+        isSuperAdmin={true}
       />
 
       {/* Main Content */}
@@ -42,10 +46,13 @@ export default function Home() {
         {/* Content Area */}
         <main className="flex-1 overflow-y-auto p-4 lg:p-6">
           <div className="max-w-8xl mx-auto ">
+            {activeTab === "dashboard" && <DashboardPage />}
             {activeTab === "schools" && <SchoolsPage />}
             {activeTab === "payments" && <PaymentsPage />}
             {activeTab === "leads" && <LeadsPage />}
             {activeTab === "serviceClient" && <ServiceClientsPage />}
+            {activeTab === "adminUsers" && <AdminUsersPage />}
+            {activeTab === "adminLogs" && <AdminLogsPage />}
           </div>
         </main>
       </div>

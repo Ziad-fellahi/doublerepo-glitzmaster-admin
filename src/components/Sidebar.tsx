@@ -1,6 +1,6 @@
 "use client";
 import React from "react";
-import { DoorOpen, School, CreditCard, User, Headset, X } from "lucide-react";
+import { DoorOpen, School, CreditCard, User, Headset, X, LayoutDashboard, Users, FileText, Shield } from "lucide-react";
 import Button from "./Button";
 import Image from "next/image";
 
@@ -9,6 +9,7 @@ interface SidebarProps {
   onTabChange: (tab: string) => void;
   isMobileMenuOpen?: boolean;
   onMobileMenuClose?: () => void;
+  isSuperAdmin?: boolean;
 }
 
 const Sidebar: React.FC<SidebarProps> = ({
@@ -16,8 +17,10 @@ const Sidebar: React.FC<SidebarProps> = ({
   onTabChange,
   isMobileMenuOpen = false,
   onMobileMenuClose,
+  isSuperAdmin = true, // Set to true for super admin access
 }) => {
   const menuItems = [
+    { id: "dashboard", label: "Tableau de Bord", icon: <LayoutDashboard size={16} /> },
     { id: "schools", label: "Auto Écoles", icon: <School size={16} /> },
     { id: "payments", label: "Paiments", icon: <CreditCard size={16} /> },
     { id: "leads", label: "Leads", icon: <User size={16} /> },
@@ -26,6 +29,11 @@ const Sidebar: React.FC<SidebarProps> = ({
       label: "Service Clients",
       icon: <Headset size={16} />,
     },
+  ];
+
+  const superAdminItems = [
+    { id: "adminUsers", label: "Gestion Utilisateurs", icon: <Users size={16} /> },
+    { id: "adminLogs", label: "Journaux d'Activité", icon: <FileText size={16} /> },
   ];
 
   const handleTabClick = (tab: string) => {
@@ -77,7 +85,7 @@ const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         {/* Navigation Menu */}
-        <nav className="flex-1 px-4 py-6">
+        <nav className="flex-1 px-4 py-6 overflow-y-auto">
           <ul className="space-y-2">
             {menuItems.map((item) => (
               <li key={item.id}>
@@ -92,6 +100,32 @@ const Sidebar: React.FC<SidebarProps> = ({
               </li>
             ))}
           </ul>
+
+          {/* Super Admin Section */}
+          {isSuperAdmin && (
+            <div className="mt-8 pt-6 border-t border-gray-200">
+              <div className="flex items-center gap-2 mb-3 px-2">
+                <Shield size={14} className="text-indigo-600" />
+                <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                  Super Admin
+                </span>
+              </div>
+              <ul className="space-y-2">
+                {superAdminItems.map((item) => (
+                  <li key={item.id}>
+                    <Button
+                      onClick={() => handleTabClick(item.id)}
+                      variant={activeTab === item.id ? "primary" : "ghost"}
+                      size="full"
+                      icon={item.icon}
+                    >
+                      {item.label}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </nav>
 
         {/* Log Out */}
