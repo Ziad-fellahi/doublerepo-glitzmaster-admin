@@ -39,13 +39,13 @@ export default function LoginPage() {
     }
 
     setIsLoading(true);
-    
+
     // Simulate API call
     try {
       await new Promise((resolve) => setTimeout(resolve, 1000));
       // In a real app, you would call your authentication API here
-      // For now, we'll just redirect to the main page
-      router.push("/");
+      // For now, we'll just redirect to the dashboard
+      router.push("/dashboard");
     } catch (err) {
       setError("Erreur de connexion. Veuillez réessayer.");
     } finally {
@@ -136,9 +136,9 @@ export default function LoginPage() {
             </div>
 
             {/* Login Button */}
-            <Button 
-              type="submit" 
-              variant="primary" 
+            <Button
+              type="submit"
+              variant="primary"
               size="full"
               disabled={isLoading}
             >

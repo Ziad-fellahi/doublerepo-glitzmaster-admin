@@ -3,7 +3,7 @@
 import TitleHeader from "../TitleHeader";
 import { Table } from "../Table";
 import Button from "../Button";
-import { Search, Download, Filter, Eye } from "lucide-react";
+import { Search, Download, Eye } from "lucide-react";
 import { useState } from "react";
 
 interface ActivityLog {
@@ -101,7 +101,8 @@ export default function AdminLogsPage() {
       log.user.toLowerCase().includes(searchQuery.toLowerCase()) ||
       log.action.toLowerCase().includes(searchQuery.toLowerCase()) ||
       log.entity.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesFilter = selectedFilter === "all" || log.status === selectedFilter;
+    const matchesFilter =
+      selectedFilter === "all" || log.status === selectedFilter;
     return matchesSearch && matchesFilter;
   });
 
@@ -117,7 +118,12 @@ export default function AdminLogsPage() {
           title="Journaux d'Activité"
           subtitle="Historique complet des actions sur la plateforme"
         />
-        <Button icon={<Download size={16} />} variant="secondary" size="md" onClick={handleExport}>
+        <Button
+          icon={<Download size={16} />}
+          variant="secondary"
+          size="md"
+          onClick={handleExport}
+        >
           Exporter les Logs
         </Button>
       </div>
@@ -125,7 +131,10 @@ export default function AdminLogsPage() {
       {/* Filters */}
       <div className="flex flex-col lg:flex-row gap-4">
         <div className="flex-1 relative">
-          <Search size={18} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
+          <Search
+            size={18}
+            className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"
+          />
           <input
             type="text"
             value={searchQuery}
@@ -167,14 +176,16 @@ export default function AdminLogsPage() {
         <Table.Body>
           {filteredLogs.length === 0 ? (
             <Table.Row>
-              <Table.Cell colSpan={7} className="text-center py-8 text-gray-500">
+              <Table.Cell className="text-center py-8 text-gray-500">
                 Aucun log trouvé
               </Table.Cell>
             </Table.Row>
           ) : (
             filteredLogs.map((log) => (
               <Table.Row key={log.id} id={log.id}>
-                <Table.Cell className="font-mono text-xs">{log.timestamp}</Table.Cell>
+                <Table.Cell className="font-mono text-xs">
+                  {log.timestamp}
+                </Table.Cell>
                 <Table.Cell>{log.user}</Table.Cell>
                 <Table.Cell>
                   <div className="flex items-center gap-2">
@@ -188,11 +199,21 @@ export default function AdminLogsPage() {
                   </span>
                 </Table.Cell>
                 <Table.Cell>
-                  <span className={`px-2 py-1 text-xs font-medium rounded-full ${statusColors[log.status]}`}>
-                    {log.status === "success" ? "Succès" : log.status === "error" ? "Erreur" : "Avertissement"}
+                  <span
+                    className={`px-2 py-1 text-xs font-medium rounded-full ${
+                      statusColors[log.status]
+                    }`}
+                  >
+                    {log.status === "success"
+                      ? "Succès"
+                      : log.status === "error"
+                      ? "Erreur"
+                      : "Avertissement"}
                   </span>
                 </Table.Cell>
-                <Table.Cell className="font-mono text-xs">{log.ipAddress}</Table.Cell>
+                <Table.Cell className="font-mono text-xs">
+                  {log.ipAddress}
+                </Table.Cell>
                 <Table.Cell>
                   {log.details && (
                     <Button
@@ -213,5 +234,3 @@ export default function AdminLogsPage() {
     </section>
   );
 }
-
-

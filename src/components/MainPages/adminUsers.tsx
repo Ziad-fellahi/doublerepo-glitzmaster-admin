@@ -3,7 +3,15 @@
 import TitleHeader from "../TitleHeader";
 import { Table } from "../Table";
 import Button from "../Button";
-import { Edit, Trash, Shield, User, Plus, Search, Download } from "lucide-react";
+import {
+  Edit,
+  Trash,
+  Shield,
+  User,
+  Plus,
+  Search,
+  Download,
+} from "lucide-react";
 import { useState } from "react";
 
 interface AdminUser {
@@ -102,7 +110,12 @@ export default function AdminUsersPage() {
           <Button icon={<Plus size={16} />} variant="primary" size="md">
             Ajouter un Utilisateur
           </Button>
-          <Button icon={<Download size={16} />} variant="secondary" size="md" onClick={handleExport}>
+          <Button
+            icon={<Download size={16} />}
+            variant="secondary"
+            size="md"
+            onClick={handleExport}
+          >
             Exporter
           </Button>
         </div>
@@ -111,7 +124,10 @@ export default function AdminUsersPage() {
       {/* Search Bar */}
       <div className="flex gap-2">
         <div className="flex-1 relative">
-          <Search size={18} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
+          <Search
+            size={18}
+            className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"
+          />
           <input
             type="text"
             value={searchQuery}
@@ -145,7 +161,7 @@ export default function AdminUsersPage() {
         <Table.Body>
           {filteredUsers.length === 0 ? (
             <Table.Row>
-              <Table.Cell colSpan={7} className="text-center py-8 text-gray-500">
+              <Table.Cell className="text-center py-8 text-gray-500">
                 Aucun utilisateur trouvé
               </Table.Cell>
             </Table.Row>
@@ -166,23 +182,45 @@ export default function AdminUsersPage() {
                 </Table.Cell>
                 <Table.Cell>{user.email}</Table.Cell>
                 <Table.Cell>
-                  <span className={`px-2 py-1 text-xs font-medium rounded-full ${roleColors[user.role]}`}>
+                  <span
+                    className={`px-2 py-1 text-xs font-medium rounded-full ${
+                      roleColors[user.role]
+                    }`}
+                  >
                     {roleLabels[user.role]}
                   </span>
                 </Table.Cell>
                 <Table.Cell>
-                  <span className={`px-2 py-1 text-xs font-medium rounded-full ${statusColors[user.status]}`}>
-                    {user.status === "active" ? "Actif" : user.status === "inactive" ? "Inactif" : "Suspendu"}
+                  <span
+                    className={`px-2 py-1 text-xs font-medium rounded-full ${
+                      statusColors[user.status]
+                    }`}
+                  >
+                    {user.status === "active"
+                      ? "Actif"
+                      : user.status === "inactive"
+                      ? "Inactif"
+                      : "Suspendu"}
                   </span>
                 </Table.Cell>
                 <Table.Cell>{user.lastLogin}</Table.Cell>
                 <Table.Cell>{user.createdAt}</Table.Cell>
                 <Table.Cell>
                   <div className="flex gap-2">
-                    <Button icon={<Edit size={16} />} size="sm" variant="ghost" title="Modifier">
+                    <Button
+                      icon={<Edit size={16} />}
+                      size="sm"
+                      variant="ghost"
+                      title="Modifier"
+                    >
                       Modifier
                     </Button>
-                    <Button icon={<Trash size={16} />} size="sm" variant="danger" title="Supprimer">
+                    <Button
+                      icon={<Trash size={16} />}
+                      size="sm"
+                      variant="danger"
+                      title="Supprimer"
+                    >
                       Supprimer
                     </Button>
                   </div>
@@ -195,5 +233,3 @@ export default function AdminUsersPage() {
     </section>
   );
 }
-
-

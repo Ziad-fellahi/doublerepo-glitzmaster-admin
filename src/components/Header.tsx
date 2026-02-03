@@ -73,22 +73,36 @@ const Header: React.FC = () => {
   };
 
   return (
-    <div className="bg-white  border-gray-100 px-4 lg:px-6 py-4">
-      <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between space-y-4 lg:space-y-0">
-        {/* Date */}
-        <div className=" items-center space-x-2 text-gray-900 hidden lg:flex">
-          <span className="font-bold capitalize">{today}</span>
+    <div className="border-b border-gray-200 px-4 py-3 lg:px-6 lg:py-4">
+      <div className="flex min-w-0 items-center justify-between gap-3">
+        {/* Mobile: User Profile & Notifications on Left */}
+        <div className="flex shrink-0 lg:hidden items-center gap-2">
+          {/* User Profile */}
+          <button className="w-9 h-9 bg-linear-to-br from-indigo-400 to-indigo-600 rounded-full flex items-center justify-center shadow-sm hover:shadow-md transition-shadow">
+            <span className="text-white text-sm font-semibold">U</span>
+          </button>
+
+          {/* Notification Bell */}
+          <button className="relative p-2 text-gray-600 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors">
+            <Bell size={20} />
+            <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full"></span>
+          </button>
         </div>
 
-        {/* Search Bar */}
-        <div className="flex-1 w-full lg:max-w-md lg:mx-8" ref={dropdownRef}>
+        {/* Desktop: Date */}
+        <div className="items-center space-x-2 text-gray-900 hidden lg:flex">
+          <span className="font-semibold capitalize text-sm">{today}</span>
+        </div>
+
+        {/* Search Bar - min-w-0 allows flex shrink */}
+        <div className="min-w-0 flex-1 max-w-xl" ref={dropdownRef}>
           <div className="relative">
             <input
               type="text"
               value={searchQuery}
               onChange={handleSearchChange}
-              placeholder="Chercher avec le nom de l'école"
-              className="w-full pl-4 pr-10 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+              placeholder="Rechercher une école..."
+              className="w-full pl-4 pr-10 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all"
             />
             <div className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400">
               {searchQuery ? (
@@ -161,17 +175,24 @@ const Header: React.FC = () => {
           </div>
         </div>
 
-        {/* Right Icons */}
-        <div className=" items-center space-x-4 hidden lg:flex">
+        {/* Desktop: Right Icons */}
+        <div className="hidden shrink-0 items-center gap-3 lg:flex">
           {/* Notification Bell */}
-          <button className="p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors">
-            <Bell size={16} />
+          <button className="relative p-2 text-gray-600 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors">
+            <Bell size={20} />
+            <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full"></span>
           </button>
 
           {/* User Profile */}
-          <div className="w-8 h-8 bg-gradient-to-br from-indigo-50 to-indigo-500 rounded-full flex items-center justify-center">
-            <span className="text-white text-sm font-medium">U</span>
-          </div>
+          <button className="flex items-center gap-2 px-3 py-1.5 rounded-lg hover:bg-gray-50 transition-colors">
+            <div className="w-9 h-9 bg-linear-to-br from-indigo-400 to-indigo-600 rounded-full flex items-center justify-center shadow-sm">
+              <span className="text-white text-sm font-semibold">U</span>
+            </div>
+            <div className="text-left hidden xl:block">
+              <p className="text-sm font-semibold text-gray-900">Utilisateur</p>
+              <p className="text-xs text-gray-500">Administrateur</p>
+            </div>
+          </button>
         </div>
       </div>
     </div>

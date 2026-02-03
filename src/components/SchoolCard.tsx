@@ -2,7 +2,19 @@
 
 import Image from "next/image";
 import Button from "./Button";
-import { Eye, Edit, Lock, MailIcon, Users, CreditCard, MapPin, Phone, Mail, Globe, TrendingUp } from "lucide-react";
+import {
+  Eye,
+  Edit,
+  Lock,
+  MailIcon,
+  Users,
+  CreditCard,
+  MapPin,
+  Phone,
+  Mail,
+  Globe,
+  TrendingUp,
+} from "lucide-react";
 import ActionGroupButton from "./ButtonGroups";
 
 interface School {
@@ -24,7 +36,10 @@ interface SchoolCardProps {
   school?: School;
 }
 
-const statusColors: Record<string, { bg: string; text: string; label: string }> = {
+const statusColors: Record<
+  string,
+  { bg: string; text: string; label: string }
+> = {
   active: { bg: "bg-green-100", text: "text-green-800", label: "Actif" },
   inactive: { bg: "bg-gray-100", text: "text-gray-800", label: "Inactif" },
   suspended: { bg: "bg-red-100", text: "text-red-800", label: "Suspendu" },
@@ -62,8 +77,12 @@ export default function SchoolCard({ school }: SchoolCardProps) {
         />
         <div className="flex-1 min-w-0">
           <div className="flex items-start justify-between gap-2 mb-2">
-            <h3 className="text-lg font-semibold text-gray-900 truncate">{schoolData.name}</h3>
-            <span className={`px-2 py-1 text-xs font-medium rounded-full ${status.bg} ${status.text} whitespace-nowrap`}>
+            <h3 className="text-lg font-semibold text-gray-900 truncate">
+              {schoolData.name}
+            </h3>
+            <span
+              className={`px-2 py-1 text-xs font-medium rounded-full ${status.bg} ${status.text} whitespace-nowrap`}
+            >
               {status.label}
             </span>
           </div>
@@ -86,7 +105,12 @@ export default function SchoolCard({ school }: SchoolCardProps) {
         </div>
         <div className="flex items-center gap-2 text-sm md:col-span-2">
           <Globe size={14} className="text-gray-400 flex-shrink-0" />
-          <a href={schoolData.website} target="_blank" rel="noopener noreferrer" className="text-indigo-600 hover:text-indigo-700 truncate">
+          <a
+            href={schoolData.website}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-indigo-600 hover:text-indigo-700 truncate"
+          >
             {schoolData.website}
           </a>
         </div>
@@ -103,21 +127,27 @@ export default function SchoolCard({ school }: SchoolCardProps) {
             <Users size={14} />
             <span className="text-xs">Étudiants</span>
           </div>
-          <p className="text-lg font-semibold text-gray-900">{schoolData.students}</p>
+          <p className="text-lg font-semibold text-gray-900">
+            {schoolData.students}
+          </p>
         </div>
         <div className="text-center">
           <div className="flex items-center justify-center gap-1 text-gray-500 mb-1">
             <CreditCard size={14} />
             <span className="text-xs">Paiements</span>
           </div>
-          <p className="text-lg font-semibold text-gray-900">{schoolData.payments}</p>
+          <p className="text-lg font-semibold text-gray-900">
+            {schoolData.payments}
+          </p>
         </div>
         <div className="text-center">
           <div className="flex items-center justify-center gap-1 text-gray-500 mb-1">
             <TrendingUp size={14} />
             <span className="text-xs">Revenus</span>
           </div>
-          <p className="text-lg font-semibold text-gray-900">€{schoolData.revenue.toLocaleString()}</p>
+          <p className="text-lg font-semibold text-gray-900">
+            €{schoolData.revenue.toLocaleString()}
+          </p>
         </div>
       </div>
 
@@ -127,11 +157,16 @@ export default function SchoolCard({ school }: SchoolCardProps) {
           size="sm"
           icon={<Eye size={16} />}
           className="flex-1 min-w-[100px]"
-          link="/school"
+          link={`/school/${schoolData.id}`}
         >
           Voir
         </Button>
-        <Button size="sm" icon={<Edit size={16} />} variant="secondary" className="flex-1 min-w-[100px]">
+        <Button
+          size="sm"
+          icon={<Edit size={16} />}
+          variant="secondary"
+          className="flex-1 min-w-[100px]"
+        >
           Modifier
         </Button>
         <ActionGroupButton

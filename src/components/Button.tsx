@@ -1,4 +1,6 @@
+"use client";
 import React, { useState } from "react";
+import Link from "next/link";
 
 type ButtonVariant =
   | "default"
@@ -109,13 +111,31 @@ const Button: React.FC<ButtonProps> = ({
     </>
   );
 
-  // If link is provided, render as anchor tag
+  // If link is provided, render as link/anchor tag
   if (link) {
+    // Use regular anchor for external links or downloads
+    if (download || target === "_blank" || link.startsWith("http")) {
+      return (
+        <a
+          href={link}
+          target={target}
+          rel={rel || (target === "_blank" ? "noopener noreferrer" : undefined)}
+          onClick={onClick}
+          onMouseEnter={() => setIsHovered(true)}
+          onMouseLeave={() => setIsHovered(false)}
+          className={baseClasses}
+          title={title ? title : children ? children.toString() : "Non défini"}
+          download={download}
+        >
+          {content}
+        </a>
+      );
+    }
+
+    // Use Next.js Link for internal navigation
     return (
-      <a
-        href={download ? link : link}
-        target={target}
-        rel={rel || (target === "_blank" ? "noopener noreferrer" : undefined)}
+      <Link
+        href={link}
         onClick={onClick}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
@@ -123,7 +143,7 @@ const Button: React.FC<ButtonProps> = ({
         title={title ? title : children ? children.toString() : "Non défini"}
       >
         {content}
-      </a>
+      </Link>
     );
   }
 

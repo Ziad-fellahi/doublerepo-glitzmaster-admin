@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { Mulish } from "next/font/google";
+import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 
-const mulish = Mulish({
-  variable: "--font-mulish",
+const plusJakarta = Plus_Jakarta_Sans({
+  variable: "--font-app",
   subsets: ["latin"],
-  weight: ["200", "300", "400", "500", "600", "700", "800", "900", "1000"],
+  weight: ["200", "300", "400", "500", "600", "700", "800"],
   display: "swap",
 });
 
@@ -22,7 +22,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="fr">
-      <body className={`${mulish.variable} antialiased font-mulish`}>
+      <body className={`${plusJakarta.variable} antialiased font-sans`}>
         {children}
       </body>
     </html>

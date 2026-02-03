@@ -38,7 +38,8 @@ export default function PaymentsPage() {
     const matchesSearch =
       payment.number.toLowerCase().includes(searchQuery.toLowerCase()) ||
       payment.school.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesFilter = selectedFilter === "all" || payment.status === selectedFilter;
+    const matchesFilter =
+      selectedFilter === "all" || payment.status === selectedFilter;
     return matchesSearch && matchesFilter;
   });
 
@@ -54,7 +55,12 @@ export default function PaymentsPage() {
           title="Liste des paiements"
           subtitle="Gérez vos paiements avec notre plateforme"
         />
-        <Button icon={<Download size={16} />} variant="secondary" size="md" onClick={handleExport}>
+        <Button
+          icon={<Download size={16} />}
+          variant="secondary"
+          size="md"
+          onClick={handleExport}
+        >
           Exporter
         </Button>
       </div>
@@ -62,7 +68,10 @@ export default function PaymentsPage() {
       {/* Search and Filters */}
       <div className="flex flex-col lg:flex-row gap-4">
         <div className="flex-1 relative">
-          <Search size={18} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
+          <Search
+            size={18}
+            className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"
+          />
           <input
             type="text"
             value={searchQuery}
@@ -109,18 +118,26 @@ export default function PaymentsPage() {
           <Table.Body>
             {filteredPayments.length === 0 ? (
               <Table.Row>
-                <Table.Cell colSpan={7} className="text-center py-8 text-gray-500">
+                <Table.Cell className="text-center py-8 text-gray-500">
                   Aucun paiement trouvé
                 </Table.Cell>
               </Table.Row>
             ) : (
               filteredPayments.map((payment) => (
                 <Table.Row key={payment.id} id={payment.id.toString()}>
-                  <Table.Cell className="font-mono text-sm">{payment.number}</Table.Cell>
+                  <Table.Cell className="font-mono text-sm">
+                    {payment.number}
+                  </Table.Cell>
                   <Table.Cell>{payment.school}</Table.Cell>
-                  <Table.Cell className="font-semibold">{payment.amount} €</Table.Cell>
+                  <Table.Cell className="font-semibold">
+                    {payment.amount} €
+                  </Table.Cell>
                   <Table.Cell>
-                    <span className={`px-2 py-1 text-xs font-medium rounded-full ${statusColors[payment.status]}`}>
+                    <span
+                      className={`px-2 py-1 text-xs font-medium rounded-full ${
+                        statusColors[payment.status]
+                      }`}
+                    >
                       {statusLabels[payment.status]}
                     </span>
                   </Table.Cell>
@@ -128,10 +145,18 @@ export default function PaymentsPage() {
                   <Table.Cell>{payment.dueDate}</Table.Cell>
                   <Table.Cell>
                     <div className="flex flex-row gap-2">
-                      <Button icon={<File size={16} />} size="sm" variant="secondary">
+                      <Button
+                        icon={<File size={16} />}
+                        size="sm"
+                        variant="secondary"
+                      >
                         Générer facture
                       </Button>
-                      <Button icon={<Eye size={16} />} size="sm" variant="ghost">
+                      <Button
+                        icon={<Eye size={16} />}
+                        size="sm"
+                        variant="ghost"
+                      >
                         Voir
                       </Button>
                     </div>
