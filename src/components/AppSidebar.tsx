@@ -29,6 +29,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
+  SidebarTrigger,
 } from "@/components/ui/sidebar";
 
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
@@ -94,24 +95,26 @@ export function AppSidebar({ isSuperAdmin = true, ...props }: AppSidebarProps) {
 
   return (
     <Sidebar collapsible="icon" {...props}>
-      <SidebarHeader className="border-b border-sidebar-border pb-4">
+      <SidebarHeader className="border-b border-sidebar-border">
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton
-              size="lg"
-              asChild
-              className="group data-[collapsible=icon]:p-2"
-            >
-              <Link href="/dashboard" className="flex items-center gap-3">
-                {/* Logo container - full width when expanded, square when collapsed */}
-                <div className="flex h-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-indigo-50 px-1 group-data-[collapsible=icon]:h-10 group-data-[collapsible=icon]:w-10 group-data-[collapsible=icon]:p-0">
+            <div className="flex items-center gap-2">
+              <SidebarMenuButton
+                size="lg"
+                asChild
+                className="group flex-1 hover:bg-transparent active:bg-transparent data-[collapsible=icon]:p-0!"
+              >
+                <Link
+                  href="/dashboard"
+                  className="flex items-center justify-center py-2"
+                >
                   {/* Full logo when sidebar expanded */}
                   <Image
                     src="/logos/logo.svg"
-                    alt="Glitz Master"
-                    width={140}
-                    height={36}
-                    className="h-8 w-auto max-w-[120px] object-contain object-left group-data-[collapsible=icon]:hidden"
+                    alt="Glitz"
+                    width={160}
+                    height={44}
+                    className="h-10 w-auto object-contain transition-opacity duration-200 group-data-[collapsible=icon]:hidden"
                     priority
                     unoptimized
                   />
@@ -119,20 +122,15 @@ export function AppSidebar({ isSuperAdmin = true, ...props }: AppSidebarProps) {
                   <Image
                     src="/logos/logoWithOutName.svg"
                     alt="Glitz"
-                    width={32}
-                    height={32}
-                    className="hidden size-8 object-contain group-data-[collapsible=icon]:block"
+                    width={40}
+                    height={40}
+                    className="hidden size-9 object-contain transition-opacity duration-200 group-data-[collapsible=icon]:block"
                     unoptimized
                   />
-                </div>
-                <div className="grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
-                  <span className="truncate font-semibold">Glitz Master</span>
-                  <span className="truncate text-xs text-muted-foreground">
-                    Panel Admin
-                  </span>
-                </div>
-              </Link>
-            </SidebarMenuButton>
+                </Link>
+              </SidebarMenuButton>
+              <SidebarTrigger className="shrink-0" />
+            </div>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
@@ -202,7 +200,6 @@ export function AppSidebar({ isSuperAdmin = true, ...props }: AppSidebarProps) {
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>
-
       <SidebarRail />
     </Sidebar>
   );
