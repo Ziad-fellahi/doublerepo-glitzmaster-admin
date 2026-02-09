@@ -28,8 +28,6 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarRail,
-  SidebarTrigger,
 } from "@/components/ui/sidebar";
 
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
@@ -94,49 +92,31 @@ export function AppSidebar({ isSuperAdmin = true, ...props }: AppSidebarProps) {
   ];
 
   return (
-    <Sidebar collapsible="icon" {...props}>
+    <Sidebar {...props}>
       <SidebarHeader className="border-b border-sidebar-border">
         <SidebarMenu>
           <SidebarMenuItem>
-            <div className="flex items-center gap-2">
-              <SidebarMenuButton
-                size="lg"
-                asChild
-                className="group flex-1 hover:bg-transparent active:bg-transparent data-[collapsible=icon]:p-0!"
+            <SidebarMenuButton size="lg" asChild className="hover:bg-transparent">
+              <Link
+                href="/dashboard"
+                className="flex items-center gap-2 py-2"
               >
-                <Link
-                  href="/dashboard"
-                  className="flex items-center justify-center py-2"
-                >
-                  {/* Full logo when sidebar expanded */}
-                  <Image
-                    src="/logos/logo.svg"
-                    alt="Glitz"
-                    width={160}
-                    height={44}
-                    className="h-10 w-auto object-contain transition-opacity duration-200 group-data-[collapsible=icon]:hidden"
-                    priority
-                    unoptimized
-                  />
-                  {/* Icon logo when sidebar collapsed */}
-                  <Image
-                    src="/logos/logoWithOutName.svg"
-                    alt="Glitz"
-                    width={40}
-                    height={40}
-                    className="hidden size-9 object-contain transition-opacity duration-200 group-data-[collapsible=icon]:block"
-                    unoptimized
-                  />
-                </Link>
-              </SidebarMenuButton>
-              <SidebarTrigger className="shrink-0" />
-            </div>
+                <Image
+                  src="/logos/logo.svg"
+                  alt="Glitz"
+                  width={160}
+                  height={44}
+                  className="h-10 w-auto object-contain"
+                  priority
+                  unoptimized
+                />
+              </Link>
+            </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
 
       <SidebarContent>
-        {/* Main Navigation */}
         <SidebarGroup>
           <SidebarGroupLabel>Navigation</SidebarGroupLabel>
           <SidebarGroupContent>
@@ -159,7 +139,6 @@ export function AppSidebar({ isSuperAdmin = true, ...props }: AppSidebarProps) {
           </SidebarGroupContent>
         </SidebarGroup>
 
-        {/* Super Admin Section */}
         {isSuperAdmin && (
           <SidebarGroup>
             <SidebarGroupLabel>
@@ -200,7 +179,6 @@ export function AppSidebar({ isSuperAdmin = true, ...props }: AppSidebarProps) {
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>
-      <SidebarRail />
     </Sidebar>
   );
 }

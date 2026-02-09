@@ -30,7 +30,7 @@ export default function DashboardLayout({
       <MobileSidebarCloseOnNavigate />
       <SidebarInset>
         {/* Mobile header: show menu trigger so users can open the sidebar */}
-        <header className="flex md:hidden sticky top-0 z-10 h-14 shrink-0 items-center gap-2 border-b bg-background px-4">
+        <header className="flex lg:hidden sticky top-0 z-10 h-14 shrink-0 items-center gap-2 border-b bg-background px-4">
           <SidebarTrigger aria-label="Open menu" />
           <span className="text-sm font-semibold">Menu</span>
         </header>
