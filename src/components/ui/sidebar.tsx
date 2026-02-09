@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
-import { PanelLeft } from "lucide-react";
+import { Menu } from "lucide-react";
 
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
@@ -58,7 +58,7 @@ const SidebarProvider = React.forwardRef<
       children,
       ...props
     },
-    ref
+    ref,
   ) => {
     const isMobile = useIsMobile();
     const [openMobile, setOpenMobile] = React.useState(false);
@@ -71,7 +71,7 @@ const SidebarProvider = React.forwardRef<
         if (setOpenProp) setOpenProp(openState);
         else _setOpen(openState);
       },
-      [setOpenProp, open]
+      [setOpenProp, open],
     );
 
     const toggleSidebar = React.useCallback(() => {
@@ -90,7 +90,15 @@ const SidebarProvider = React.forwardRef<
         setOpenMobile,
         toggleSidebar,
       }),
-      [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar]
+      [
+        state,
+        open,
+        setOpen,
+        isMobile,
+        openMobile,
+        setOpenMobile,
+        toggleSidebar,
+      ],
     );
 
     return (
@@ -106,7 +114,7 @@ const SidebarProvider = React.forwardRef<
             }
             className={cn(
               "group/sidebar-wrapper flex min-h-svh w-full",
-              className
+              className,
             )}
             ref={ref}
             {...props}
@@ -116,7 +124,7 @@ const SidebarProvider = React.forwardRef<
         </TooltipProvider>
       </SidebarContext.Provider>
     );
-  }
+  },
 );
 SidebarProvider.displayName = "SidebarProvider";
 
@@ -125,77 +133,64 @@ const Sidebar = React.forwardRef<
   React.ComponentProps<"div"> & {
     side?: "left" | "right";
   }
->(
-  (
-    {
-      side = "left",
-      className: sidebarClassName,
-      children,
-      ...props
-    },
-    ref
-  ) => {
-    const { openMobile, setOpenMobile, state } = useSidebar();
+>(({ side = "left", className: sidebarClassName, children, ...props }, ref) => {
+  const { openMobile, setOpenMobile, state } = useSidebar();
 
-    return (
-      <>
-        {/* Mobile: backdrop + drawer (always in DOM, shown via CSS + openMobile) */}
-        <div
-          role="presentation"
-          aria-hidden
-          className={cn(
-            "fixed inset-0 z-40 bg-black/80 transition-opacity duration-200 ease-out lg:hidden",
-            openMobile ? "opacity-100" : "pointer-events-none opacity-0"
-          )}
-          onClick={() => setOpenMobile(false)}
-        />
-        <div
-          ref={ref}
-          data-sidebar="sidebar"
-          data-mobile="true"
-          data-state={openMobile ? "open" : "closed"}
-          className={cn(
-            "fixed inset-y-0 z-50 flex h-svh w-(--sidebar-width-mobile) flex-col bg-sidebar text-sidebar-foreground transition-transform duration-200 ease-out lg:hidden",
-            side === "left" ? "left-0" : "right-0",
-            openMobile
-              ? "translate-x-0"
-              : side === "left"
-                ? "-translate-x-full"
-                : "translate-x-full"
-          )}
-          {...props}
-        >
-          <div className="flex h-full w-full flex-col">{children}</div>
+  return (
+    <>
+      {/* Mobile: backdrop + drawer (always in DOM, shown via CSS + openMobile) */}
+      <div
+        role="presentation"
+        aria-hidden
+        className={cn(
+          "fixed inset-0 z-40 bg-black/80 transition-opacity duration-200 ease-out lg:hidden",
+          openMobile ? "opacity-100" : "pointer-events-none opacity-0",
+        )}
+        onClick={() => setOpenMobile(false)}
+      />
+      <div
+        ref={ref}
+        data-sidebar="sidebar"
+        data-mobile="true"
+        data-state={openMobile ? "open" : "closed"}
+        className={cn(
+          "fixed inset-y-0 z-50 flex h-svh w-(--sidebar-width-mobile) flex-col bg-sidebar text-sidebar-foreground transition-transform duration-200 ease-out lg:hidden",
+          side === "left" ? "left-0" : "right-0",
+          openMobile
+            ? "translate-x-0"
+            : side === "left"
+              ? "-translate-x-full"
+              : "translate-x-full",
+        )}
+        {...props}
+      >
+        <div className="flex h-full w-full flex-col">{children}</div>
+      </div>
+
+      {/* Desktop: persistent sidebar (always in DOM, hidden on mobile via CSS) */}
+      <div
+        className={cn(
+          "hidden shrink-0 flex-col text-sidebar-foreground lg:flex",
+          "fixed inset-y-0 z-30 h-svh w-(--sidebar-width) border-r border-sidebar-border bg-sidebar transition-[width] duration-200 ease-out",
+          side === "left" ? "left-0" : "right-0",
+          sidebarClassName,
+        )}
+        data-state={state}
+        data-side={side}
+      >
+        <div data-sidebar="sidebar" className="flex h-full w-full flex-col">
+          {children}
         </div>
+      </div>
 
-        {/* Desktop: persistent sidebar (always in DOM, hidden on mobile via CSS) */}
-        <div
-          className={cn(
-            "hidden shrink-0 flex-col text-sidebar-foreground lg:flex",
-            "fixed inset-y-0 z-30 h-svh w-(--sidebar-width) border-r border-sidebar-border bg-sidebar transition-[width] duration-200 ease-out",
-            side === "left" ? "left-0" : "right-0",
-            sidebarClassName
-          )}
-          data-state={state}
-          data-side={side}
-        >
-          <div
-            data-sidebar="sidebar"
-            className="flex h-full w-full flex-col"
-          >
-            {children}
-          </div>
-        </div>
-
-        {/* Spacer so main content doesn't go under desktop sidebar */}
-        <div
-          className="hidden w-(--sidebar-width) shrink-0 lg:block"
-          aria-hidden
-        />
-      </>
-    );
-  }
-);
+      {/* Spacer so main content doesn't go under desktop sidebar */}
+      <div
+        className="hidden w-(--sidebar-width) shrink-0 lg:block"
+        aria-hidden
+      />
+    </>
+  );
+});
 Sidebar.displayName = "Sidebar";
 
 const SidebarTrigger = React.forwardRef<
@@ -217,7 +212,7 @@ const SidebarTrigger = React.forwardRef<
       }}
       {...props}
     >
-      <PanelLeft className="size-5" />
+      <Menu className="size-5" />
       <span className="sr-only">Toggle Sidebar</span>
     </Button>
   );
@@ -233,7 +228,7 @@ const SidebarInset = React.forwardRef<
       ref={ref}
       className={cn(
         "relative flex min-h-0 min-w-0 flex-1 flex-col bg-background",
-        className
+        className,
       )}
       {...props}
     />
@@ -250,7 +245,7 @@ const SidebarInput = React.forwardRef<
     data-sidebar="input"
     className={cn(
       "h-8 w-full bg-background shadow-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
-      className
+      className,
     )}
     {...props}
   />
@@ -303,7 +298,10 @@ const SidebarContent = React.forwardRef<
   <div
     ref={ref}
     data-sidebar="content"
-    className={cn("flex min-h-0 flex-1 flex-col gap-2 overflow-auto", className)}
+    className={cn(
+      "flex min-h-0 flex-1 flex-col gap-2 overflow-auto",
+      className,
+    )}
     {...props}
   />
 ));
@@ -333,7 +331,7 @@ const SidebarGroupLabel = React.forwardRef<
       data-sidebar="group-label"
       className={cn(
         "flex h-8 shrink-0 items-center rounded-md px-2 text-xs font-medium text-sidebar-foreground/70 outline-none ring-sidebar-ring focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
-        className
+        className,
       )}
       {...props}
     />
@@ -399,7 +397,7 @@ const sidebarMenuButtonVariants = cva(
       variant: "default",
       size: "default",
     },
-  }
+  },
 );
 
 const SidebarMenuButton = React.forwardRef<
@@ -420,7 +418,7 @@ const SidebarMenuButton = React.forwardRef<
       className,
       ...props
     },
-    ref
+    ref,
   ) => {
     const Comp = asChild ? Slot : "button";
     const { isMobile, state } = useSidebar();
@@ -452,7 +450,7 @@ const SidebarMenuButton = React.forwardRef<
         />
       </Tooltip>
     );
-  }
+  },
 );
 SidebarMenuButton.displayName = "SidebarMenuButton";
 

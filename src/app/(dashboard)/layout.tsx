@@ -32,8 +32,9 @@ export default function DashboardLayout({
         {/* Mobile header: show menu trigger so users can open the sidebar */}
         <header className="flex lg:hidden sticky top-0 z-10 h-14 shrink-0 items-center gap-2 border-b bg-background px-4">
           <SidebarTrigger aria-label="Open menu" />
-          <span className="text-sm font-semibold">Menu</span>
+          <span className=" font-semibold">GLITZ MASTER</span>
         </header>
+
         <main className="min-w-0 flex-1 overflow-auto p-4 lg:p-18 bg-gray-50">
           <div className="mx-auto w-full max-w-7xl rounded-lg ">{children}</div>
         </main>
