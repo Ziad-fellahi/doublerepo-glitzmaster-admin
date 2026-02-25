@@ -40,18 +40,45 @@ export default function LoginPage() {
 
     setIsLoading(true);
 
-    // Simulate API call
-    try {
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-      // In a real app, you would call your authentication API here
-      // For now, we'll just redirect to the dashboard
+    //API call
+try {
+      // 1. Appel à TON serveur NestJS sur le port 4000
+      const response = await fetch("http://localhost:4000/api/auth/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ 
+          email: email, 
+          password: password, 
+        }),
+      });
+
+      const data = await response.json();
+
+      // 2. Si le serveur répond avec une erreur (ex: mauvais mot de passe)
+      if (!response.ok) {
+        throw new Error(data.message || "Identifiants incorrects");
+      }
+
+      // 3. On enregistre le Token (le badge) dans le navigateur
+      localStorage.setItem("token", data.access_token);
+
+      // 4. On redirige vers le dashboard
       router.push("/dashboard");
-    } catch (err) {
-      setError("Erreur de connexion. Veuillez réessayer.");
+
+    } catch (err: any) {
+      // Affiche l'erreur réelle venant du backend
+      setError(err.message || "Impossible de contacter le serveur.");
     } finally {
       setIsLoading(false);
     }
   };
+
+
+
+
+
 
   return (
     <div className="min-h-screen flex">
