@@ -77,7 +77,7 @@ export default function SchoolsPage() {
             subtitle="Gérez vos écoles avec notre plateforme"
           />
           <div className="flex gap-2">
-            <Button icon={<Plus size={16} />} variant="primary" size="md">
+            <Button link="/schools/new" icon={<Plus size={16} />} variant="primary" size="md">
               Ajouter une École
             </Button>
             <Button icon={<Download size={16} />} variant="secondary" size="md" onClick={handleExport}>
