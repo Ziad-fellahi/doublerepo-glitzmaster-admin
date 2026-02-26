@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -29,6 +30,8 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
+
+import { useRouter } from "next/navigation";
 
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   isSuperAdmin?: boolean;
@@ -90,6 +93,46 @@ export function AppSidebar({ isSuperAdmin = true, ...props }: AppSidebarProps) {
       href: "/admin/logs",
     },
   ];
+
+
+
+
+  const handleLogout = async () => {
+    // 1. On récupère le token directement depuis le cookie pour l'appel API
+    // (C'est plus sécurisé que le localStorage)
+    const getCookie = (name: string) => {
+      const value = `; ${document.cookie}`;
+      const parts = value.split(`; ${name}=`);
+      if (parts.length === 2) return parts.pop()?.split(';').shift();
+    };
+
+    
+    const token = getCookie('token');
+
+    try {
+      // 2. Appel au backend pour invalider la version du token côté NestJS
+      if (token) {
+        await fetch("http://localhost:4000/api/auth/logout", {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${token}`,
+          },
+        });
+      }
+    } catch (err) {
+      console.error("Erreur lors de la déconnexion backend:", err);
+    } finally {
+      // 3. SUPPRESSION DES COOKIES (Le cœur de la sécurité)
+      // On expire le token et le refresh_token
+      document.cookie = "token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 UTC; SameSite=Lax";
+      document.cookie = "refresh_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 UTC; SameSite=Lax";
+
+      // 4. REDIRECTION
+      // On recharge la page vers login : le Middleware verra qu'il n'y a plus 
+      // de cookie et bloquera tout accès au Dashboard.
+      window.location.href = "/login";
+    }
+  };
 
   return (
     <Sidebar {...props}>
@@ -168,17 +211,20 @@ export function AppSidebar({ isSuperAdmin = true, ...props }: AppSidebarProps) {
       </SidebarContent>
 
       <SidebarFooter>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton asChild tooltip="Deconnexion">
-              <Link href="/login" className="text-red-600 hover:text-red-700">
-                <DoorOpen className="size-4" />
-                <span>Deconnexion</span>
-              </Link>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarFooter>
+      <SidebarMenu>
+        <SidebarMenuItem>
+          <SidebarMenuButton 
+            onClick={handleLogout} 
+            className="text-red-600 hover:text-red-700 cursor-pointer"
+            tooltip="Déconnexion"
+          >
+            <DoorOpen className="size-4" />
+            <span>Déconnexion</span>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      </SidebarMenu>
+    </SidebarFooter>
+    
     </Sidebar>
   );
 }
