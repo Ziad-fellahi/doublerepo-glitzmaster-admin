@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Outfit } from "next/font/google";
 import "./globals.css";
+import { Toaster } from "@/components/ui/sonner";
 
 const outfit = Outfit({
   variable: "--font-app",
@@ -24,6 +25,7 @@ export default function RootLayout({
     <html lang="fr">
       <body className={`${outfit.variable} antialiased font-sans`}>
         {children}
+        <Toaster />
       </body>
     </html>
   );
