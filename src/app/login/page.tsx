@@ -5,6 +5,7 @@ import Button from "@/components/Button";
 import { Eye, EyeOff, AlertCircle } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+import { useEffect} from "react";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -40,14 +41,35 @@ export default function LoginPage() {
 
     setIsLoading(true);
 
-    // Simulate API call
     try {
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-      // In a real app, you would call your authentication API here
-      // For now, we'll just redirect to the dashboard
+      const response = await fetch("http://localhost:4000/api/auth/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ email, password }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Identifiants incorrects");
+      }
+
+      // 1. Enregistre le Token dans le COOKIE
+      document.cookie = `token=${data.access_token}; path=/; max-age=3600; SameSite=Lax`;
+
+      // 2. Enregistre le Prénom ET le Nom dans le localStorage
+      if (data.user) {
+        if (data.user.prenom) localStorage.setItem("user_prenom", data.user.prenom);
+        if (data.user.nom) localStorage.setItem("user_nom", data.user.nom);
+      }
+
+      // 3. Redirection
       router.push("/dashboard");
-    } catch (err) {
-      setError("Erreur de connexion. Veuillez réessayer.");
+
+    } catch (err: any) {
+      setError(err.message || "Impossible de contacter le serveur.");
     } finally {
       setIsLoading(false);
     }
@@ -65,9 +87,7 @@ export default function LoginPage() {
             width={200}
           />
 
-          {/* Login Form */}
           <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Error Message */}
             {error && (
               <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-center gap-2">
                 <AlertCircle size={20} className="text-red-600 flex-shrink-0" />
@@ -75,12 +95,8 @@ export default function LoginPage() {
               </div>
             )}
 
-            {/* Email Field */}
             <div>
-              <label
-                htmlFor="email"
-                className="block text-sm font-medium text-gray-700 mb-1"
-              >
+              <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
                 Email
               </label>
               <input
@@ -92,7 +108,7 @@ export default function LoginPage() {
                   setError("");
                 }}
                 placeholder="alex.jordan@gmail.com"
-                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none transition-all ${
+                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none transition-all ${
                   error ? "border-red-300" : "border-gray-200"
                 }`}
                 required
@@ -100,12 +116,8 @@ export default function LoginPage() {
               />
             </div>
 
-            {/* Password Field */}
             <div>
-              <label
-                htmlFor="password"
-                className="block text-sm font-medium text-gray-700 mb-1"
-              >
+              <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1">
                 Mot de passe
               </label>
               <div className="relative">
@@ -118,7 +130,7 @@ export default function LoginPage() {
                     setError("");
                   }}
                   placeholder="••••••••••"
-                  className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none transition-all pr-12 ${
+                  className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none transition-all pr-12 ${
                     error ? "border-red-300" : "border-gray-200"
                   }`}
                   required
@@ -135,13 +147,7 @@ export default function LoginPage() {
               </div>
             </div>
 
-            {/* Login Button */}
-            <Button
-              type="submit"
-              variant="primary"
-              size="full"
-              disabled={isLoading}
-            >
+            <Button type="submit" variant="primary" size="full" disabled={isLoading}>
               {isLoading ? "Connexion..." : "Se connecter"}
             </Button>
           </form>
