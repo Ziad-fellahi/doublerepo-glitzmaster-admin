@@ -9,13 +9,11 @@ import * as z from "zod";
 
 const formSchema = z.object({
   name: z.string().min(2, "Le nom doit contenir au moins 2 caractères"),
-  num_siret: z.string().min(9, "Le SIRET est requis et doit être valide"),
+  num_siret: z.string().min(14, "Le SIRET est requis et doit être valide"),
   adresse: z.string().min(3, "L'adresse est requise"),
   ville: z.string().min(2, "La ville est requise"),
   code_postal: z.string().min(4, "Le code postal est requis"),
-  plan_type: z.enum(["ENGAGEMENT", "SANS_ENGAGEMENT", "NEED_TO_CONTACT"], {
-    required_error: "Veuillez sélectionner un plan",
-  }),
+  plan_type: z.enum(["ENGAGEMENT", "SANS_ENGAGEMENT", "NEED_TO_CONTACT"]),
 });
 
 type FormValues = z.infer<typeof formSchema>;

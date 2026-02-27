@@ -13,7 +13,6 @@ import {
 } from "lucide-react";
 import ActionGroupButton from "./ButtonGroups";
 
-// Interface correspondant au schéma MongoDB du backend
 interface School {
   _id: string;
   name: string;
