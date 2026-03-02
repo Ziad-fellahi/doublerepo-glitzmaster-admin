@@ -29,6 +29,8 @@ export default function PaymentsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [schools, setSchools] = useState<SchoolPaymentSummary[]>([]);
   const [userRole, setUserRole] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [useMockData, setUseMockData] = useState(false);
 
   // Fonction pour récupérer le token proprement
   const getCleanToken = () => {
@@ -79,15 +81,56 @@ export default function PaymentsPage() {
     }
   }, [router]);
 
+  // Données mock pour le développement (en attendant l'API backend)
+  const getMockData = (): SchoolPaymentSummary[] => [
+    {
+      schoolId: "1",
+      schoolName: "Auto-École Permis Plus",
+      totalPaidLifetime: 15600,
+      currentMonthAmount: 1200,
+      lastPaymentStatus: "paid",
+      lastPaymentDate: "2026-02-15",
+      lastDueDate: "2026-02-10",
+      pendingCount: 0,
+      paidCount: 12,
+      overdueCount: 0,
+    },
+    {
+      schoolId: "2",
+      schoolName: "Conduite Rapide Paris",
+      totalPaidLifetime: 8400,
+      currentMonthAmount: 800,
+      lastPaymentStatus: "pending",
+      lastPaymentDate: null,
+      lastDueDate: "2026-03-05",
+      pendingCount: 1,
+      paidCount: 7,
+      overdueCount: 0,
+    },
+    {
+      schoolId: "3",
+      schoolName: "École de Conduite Lyon",
+      totalPaidLifetime: 3200,
+      currentMonthAmount: 600,
+      lastPaymentStatus: "overdue",
+      lastPaymentDate: null,
+      lastDueDate: "2026-02-01",
+      pendingCount: 0,
+      paidCount: 4,
+      overdueCount: 2,
+    },
+  ];
+
   // Fetch des données groupées par école
   const fetchSchoolsSummary = async () => {
     try {
       setIsLoading(true);
+      setError(null);
       const cleanToken = getCleanToken();
 
       if (!cleanToken) {
-        console.error("Token d'authentification non trouvé");
-        setIsLoading(false);
+        setError("Token d'authentification non trouvé. Veuillez vous reconnecter.");
+        setTimeout(() => router.push("/login"), 2000);
         return;
       }
 
@@ -99,12 +142,41 @@ export default function PaymentsPage() {
         },
       });
 
-      if (!response.ok) throw new Error(`Erreur HTTP: ${response.status}`);
+      if (response.status === 401 || response.status === 403) {
+        setError("Session expirée ou accès non autorisé. Redirection...");
+        setTimeout(() => router.push("/login"), 2000);
+        return;
+      }
+
+      if (response.status === 404) {
+        console.warn("⚠️ Route API non trouvée - Utilisation de données mock");
+        setError("⚠️ API backend non disponible. Données simulées affichées.");
+        setUseMockData(true);
+        setSchools(getMockData());
+        return;
+      }
+
+      if (!response.ok) {
+        throw new Error(`Erreur serveur: ${response.status}`);
+      }
 
       const data = await response.json();
+      
+      // Validation des données
+      if (!Array.isArray(data)) {
+        throw new Error("Format de données invalide reçu de l'API");
+      }
+
       setSchools(data);
+      setUseMockData(false);
     } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : "Erreur inconnue";
       console.error("Erreur lors du chargement:", error);
+      setError(`Erreur de chargement: ${errorMessage}`);
+      
+      // Fallback sur données mock en cas d'erreur réseau
+      setUseMockData(true);
+      setSchools(getMockData());
     } finally {
       setIsLoading(false);
     }
@@ -200,6 +272,51 @@ export default function PaymentsPage() {
             Exporter
           </Button>
         </div>
+
+        {/* Message d'erreur/avertissement */}
+        {error && (
+          <div className={`border rounded-lg p-4 flex items-start gap-3 ${
+            useMockData 
+              ? 'bg-yellow-50 border-yellow-200' 
+              : 'bg-red-50 border-red-200'
+          }`}>
+            <div className={`flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold ${
+              useMockData 
+                ? 'bg-yellow-500 text-white' 
+                : 'bg-red-500 text-white'
+            }`}>
+              {useMockData ? '⚠' : '!'}
+            </div>
+            <div className="flex-1">
+              <p className={`text-sm font-medium ${
+                useMockData ? 'text-yellow-800' : 'text-red-800'
+              }`}>
+                {useMockData ? 'Mode développement' : 'Erreur'}
+              </p>
+              <p className={`text-sm mt-1 ${
+                useMockData ? 'text-yellow-600' : 'text-red-600'
+              }`}>
+                {error}
+              </p>
+              {useMockData && (
+                <p className="text-xs text-yellow-500 mt-2">
+                  💡 Pour corriger: Créez la route <code className="bg-yellow-100 px-1 rounded">GET /api/payments/summary-by-school</code> dans votre backend NestJS
+                </p>
+              )}
+            </div>
+            <button
+              onClick={() => setError(null)}
+              className={`flex-shrink-0 transition ${
+                useMockData 
+                  ? 'text-yellow-400 hover:text-yellow-600' 
+                  : 'text-red-400 hover:text-red-600'
+              }`}
+              aria-label="Fermer"
+            >
+              ✕
+            </button>
+          </div>
+        )}
 
         {/* --- INFOS DU DASHBOARD (CARTES) --- */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

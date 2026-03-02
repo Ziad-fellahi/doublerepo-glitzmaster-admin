@@ -13,7 +13,9 @@ import {
   Download,
   X,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import Cookies from "js-cookie";
 
 interface AdminUser {
   id: string;
@@ -26,14 +28,16 @@ interface AdminUser {
 }
 
 const roleLabels: Record<string, string> = {
-  super_admin: "Super Admin",
+  SUPER_ADMIN: "Super Admin",
+  OWNER: "Propriétaire",
   admin: "Administrateur",
   moderator: "Modérateur",
   viewer: "Observateur",
 };
 
 const roleColors: Record<string, string> = {
-  super_admin: "bg-purple-100 text-purple-800",
+  SUPER_ADMIN: "bg-purple-100 text-purple-800",
+  OWNER: "bg-indigo-100 text-indigo-800",
   admin: "bg-indigo-100 text-indigo-800",
   moderator: "bg-blue-100 text-blue-800",
   viewer: "bg-gray-100 text-gray-800",
@@ -52,46 +56,122 @@ export default function AdminUsersPage() {
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedUsers, setSelectedUsers] = useState<string[]>([]);
+  const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const [userRole, setUserRole] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState<string | null>(null);
+  const [isDeletingMultiple, setIsDeletingMultiple] = useState(false);
 
-  // Mock data - replace with actual API call
-  const users: AdminUser[] = [
-    {
-      id: "1",
-      name: "Jean Dupont",
-      email: "jean.dupont@glitz.fr",
-      role: "super_admin",
-      status: "active",
-      lastLogin: "2025-01-15 10:30",
-      createdAt: "2024-01-15",
-    },
-    {
-      id: "2",
-      name: "Marie Martin",
-      email: "marie.martin@glitz.fr",
-      role: "admin",
-      status: "active",
-      lastLogin: "2025-01-14 15:20",
-      createdAt: "2024-02-20",
-    },
-    {
-      id: "3",
-      name: "Pierre Bernard",
-      email: "pierre.bernard@glitz.fr",
-      role: "moderator",
-      status: "active",
-      lastLogin: "2025-01-13 09:15",
-      createdAt: "2024-03-10",
-    },
-    {
-      id: "4",
-      name: "Sophie Laurent",
-      email: "sophie.laurent@glitz.fr",
-      role: "viewer",
-      status: "inactive",
-      lastLogin: "2025-01-10 14:45",
-      createdAt: "2024-04-05",
-    },
-  ];
+  // Fonction pour récupérer le token proprement
+  const getCleanToken = () => {
+    const rawToken = Cookies.get('token');
+    let cleanToken = "";
+
+    if (rawToken) {
+      try {
+        const tokenArray = JSON.parse(rawToken);
+        cleanToken = Array.isArray(tokenArray) ? tokenArray.join('.') : rawToken;
+      } catch (e) {
+        cleanToken = rawToken;
+      }
+    }
+    return cleanToken;
+  };
+
+  // Fonction pour décoder le JWT et extraire le rôle
+  const getUserRoleFromToken = () => {
+    try {
+      const token = getCleanToken();
+      if (!token) return null;
+
+      const payload = token.split('.')[1];
+      if (!payload) return null;
+
+      const decodedPayload = JSON.parse(atob(payload));
+      return decodedPayload.role || null;
+    } catch (error) {
+      console.error("Erreur lors du décodage du token:", error);
+      return null;
+    }
+  };
+
+  // Protection de route - Uniquement SUPER_ADMIN
+  useEffect(() => {
+    const role = getUserRoleFromToken();
+    setUserRole(role);
+
+    if (role !== "SUPER_ADMIN") {
+      console.warn("Accès refusé - Redirection vers la page d'accueil");
+      router.push("/");
+      return;
+    }
+  }, [router]);
+
+  // Fetch des utilisateurs depuis l'API
+  const fetchUsers = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const cleanToken = getCleanToken();
+
+      if (!cleanToken) {
+        throw new Error("Token d'authentification non trouvé");
+      }
+
+      const response = await fetch("http://localhost:4000/api/admin/users", {
+        method: "GET",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${cleanToken}`,
+        },
+      });
+
+      if (response.status === 401 || response.status === 403) {
+        setError("Session expirée ou accès non autorisé. Veuillez vous reconnecter.");
+        setTimeout(() => router.push("/login"), 2000);
+        return;
+      }
+
+      if (!response.ok) {
+        throw new Error(`Erreur HTTP: ${response.status}`);
+      }
+
+      const data = await response.json();
+
+      // Validation des données
+      if (!Array.isArray(data)) {
+        throw new Error("Format de données invalide reçu de l'API");
+      }
+
+      // Nettoyage et validation des données
+      const sanitizedUsers = data.map((user: any) => ({
+        id: user._id || user.id,
+        name: user.name || "Non renseigné",
+        email: user.email || "Non renseigné",
+        role: user.role || "viewer",
+        status: user.status || "inactive",
+        lastLogin: user.lastLogin ? new Date(user.lastLogin).toLocaleString("fr-FR") : "Jamais",
+        createdAt: user.createdAt ? new Date(user.createdAt).toLocaleDateString("fr-FR") : "Inconnue",
+        // Ne PAS inclure: token, password, __v, ou autres données sensibles
+      }));
+
+      setUsers(sanitizedUsers);
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : "Erreur inconnue lors du chargement des utilisateurs";
+      setError(errorMessage);
+      console.error("Erreur lors du chargement des utilisateurs:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Charger les utilisateurs au montage du composant
+  useEffect(() => {
+    if (userRole === "SUPER_ADMIN") {
+      fetchUsers();
+    }
+  }, [userRole]);
+
+  
 
   const filteredUsers = users.filter(
     (user) =>
@@ -100,41 +180,113 @@ export default function AdminUsersPage() {
   );
 
   const handleDelete = async (userId: string) => {
+    if (!userId) {
+      setError("ID utilisateur invalide");
+      return;
+    }
+
     if (confirm("Êtes-vous sûr de vouloir supprimer cet utilisateur ?")) {
       try {
-        await deleteAdminUser(userId);
+        setIsDeleting(userId);
+        setError(null);
+        const cleanToken = getCleanToken();
+
+        if (!cleanToken) {
+          throw new Error("Token d'authentification non trouvé");
+        }
+
+        const response = await fetch(`http://localhost:4000/api/admin/users/${userId}`, {
+          method: "DELETE",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${cleanToken}`,
+          },
+        });
+
+        if (response.status === 401 || response.status === 403) {
+          throw new Error("Session expirée ou accès non autorisé");
+        }
+
+        if (!response.ok) {
+          throw new Error(`Erreur HTTP: ${response.status}`);
+        }
+
+        // Mise à jour optimiste
         setUsers((prevUsers) => prevUsers.filter((u) => u.id !== userId));
-        // Optionnel: afficher un message de succès
         console.log("Utilisateur supprimé avec succès");
       } catch (err) {
         const errorMessage =
           err instanceof Error ? err.message : "Erreur lors de la suppression";
         setError(errorMessage);
         console.error("Erreur lors de la suppression:", err);
+        // Recharger les données en cas d'erreur
+        await fetchUsers();
+      } finally {
+        setIsDeleting(null);
       }
     }
   };
 
   const handleDeleteMultiple = async () => {
+    if (selectedUsers.length === 0) {
+      setError("Aucun utilisateur sélectionné");
+      return;
+    }
+
     if (
       confirm(
         `Êtes-vous sûr de vouloir supprimer ${selectedUsers.length} utilisateur(s) ?"`
       )
     ) {
       try {
-        for (const userId of selectedUsers) {
-          await deleteAdminUser(userId);
+        setIsDeletingMultiple(true);
+        setError(null);
+        const cleanToken = getCleanToken();
+
+        if (!cleanToken) {
+          throw new Error("Token d'authentification non trouvé");
         }
+
+        const errors: string[] = [];
+
+        for (const userId of selectedUsers) {
+          try {
+            const response = await fetch(`http://localhost:4000/api/admin/users/${userId}`, {
+              method: "DELETE",
+              headers: {
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${cleanToken}`,
+              },
+            });
+
+            if (!response.ok) {
+              errors.push(`Échec suppression ID ${userId}`);
+            }
+          } catch (err) {
+            errors.push(`Erreur suppression ID ${userId}`);
+          }
+        }
+
+        if (errors.length > 0) {
+          setError(`Certaines suppressions ont échoué: ${errors.join(", ")}`);
+        } else {
+          console.log("Tous les utilisateurs ont été supprimés avec succès");
+        }
+
+        // Mise à jour optimiste
         setUsers((prevUsers) =>
           prevUsers.filter((u) => !selectedUsers.includes(u.id))
         );
         setSelectedUsers([]);
-        console.log("Utilisateurs supprimés avec succès");
       } catch (err) {
         const errorMessage =
-          err instanceof Error ? err.message : "Erreur lors de la suppression";
+          err instanceof Error ? err.message : "Erreur lors de la suppression multiple";
         setError(errorMessage);
-        console.error("Erreur lors de la suppression:", err);
+        console.error("Erreur lors de la suppression multiple:", err);
+        // Recharger les données en cas d'erreur
+        await fetchUsers();
+      } finally {
+        setIsDeletingMultiple(false);
       }
     }
   };
@@ -283,6 +435,22 @@ export default function AdminUsersPage() {
     closeExportModal();
   };
 
+  // Protection de rendu - Afficher un écran de chargement pendant la vérification
+  if (userRole === null) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-12 h-12 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin"></div>
+          <p className="text-sm text-gray-500 font-medium">Vérification des permissions...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (userRole !== "SUPER_ADMIN") {
+    return null; // Le useEffect redirige déjà
+  }
+
   return (
     <section className="bg-white rounded-lg p-4 lg:p-6 space-y-4">
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
@@ -356,8 +524,19 @@ export default function AdminUsersPage() {
 
       {/* Error Message */}
       {error && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-sm text-red-600">
-          Erreur: {error}
+        <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-start gap-3">
+          <div className="flex-shrink-0 w-5 h-5 rounded-full bg-red-500 text-white flex items-center justify-center text-xs font-bold">!</div>
+          <div className="flex-1">
+            <p className="text-sm font-medium text-red-800">Erreur</p>
+            <p className="text-sm text-red-600 mt-1">{error}</p>
+          </div>
+          <button
+            onClick={() => setError(null)}
+            className="flex-shrink-0 text-red-400 hover:text-red-600 transition"
+            aria-label="Fermer"
+          >
+            <X size={16} />
+          </button>
         </div>
       )}
 
@@ -390,9 +569,9 @@ export default function AdminUsersPage() {
             size="sm"
             icon={<Trash size={16} />}
             onClick={handleDeleteMultiple}
-            disabled={loading}
+            disabled={loading || isDeletingMultiple || selectedUsers.length === 0}
           >
-            Supprimer ({selectedUsers.length})
+            {isDeletingMultiple ? "Suppression..." : `Supprimer (${selectedUsers.length})`}
           </Button>
         }
       >
@@ -408,14 +587,22 @@ export default function AdminUsersPage() {
         <Table.Body>
           {loading ? (
             <Table.Row key="loading">
-              <Table.Cell className="text-center py-8 text-gray-500">
-                Chargement...
+              <Table.Cell className="text-center py-12">
+                <div className="flex flex-col items-center gap-3">
+                  <div className="w-10 h-10 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin"></div>
+                  <p className="text-sm text-gray-500 font-medium">Chargement des utilisateurs...</p>
+                </div>
               </Table.Cell>
             </Table.Row>
           ) : filteredUsers.length === 0 ? (
             <Table.Row key="empty">
-              <Table.Cell className="text-center py-8 text-gray-500">
-                Aucun utilisateur trouvé
+              <Table.Cell className="text-center py-12">
+                <div className="flex flex-col items-center gap-2">
+                  <User size={40} className="text-gray-300" />
+                  <p className="text-sm text-gray-500 font-medium">
+                    {searchQuery ? "Aucun utilisateur trouvé pour cette recherche" : "Aucun utilisateur trouvé"}
+                  </p>
+                </div>
               </Table.Cell>
             </Table.Row>
           ) : (
@@ -476,9 +663,9 @@ export default function AdminUsersPage() {
                       variant="danger"
                       title="Supprimer"
                       onClick={() => handleDelete(user.id)}
-                      disabled={loading}
+                      disabled={loading || isDeleting === user.id || !user.id}
                     >
-                      Supprimer
+                      {isDeleting === user.id ? "..." : "Supprimer"}
                     </Button>
                   </div>
                 </Table.Cell>
