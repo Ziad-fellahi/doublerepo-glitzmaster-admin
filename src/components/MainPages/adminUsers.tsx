@@ -13,17 +13,13 @@ import {
   Download,
   X,
 } from "lucide-react";
-import { useState } from "react";
-
-interface AdminUser {
-  id: string;
-  name: string;
-  email: string;
-  role: "SUPER_ADMIN" | "OWNER";
-  status: "active" | "inactive" | "suspended";
-  lastLogin: string;
-  createdAt: string;
-}
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import {
+  getAdminUsers,
+  deleteAdminUser,
+  type AdminUser,
+} from "@/services/adminUsers";
 
 const roleLabels: Record<string, string> = {
   super_admin: "Super Admin",
@@ -52,46 +48,28 @@ export default function AdminUsersPage() {
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedUsers, setSelectedUsers] = useState<string[]>([]);
+  const [isExportModalOpen, setIsExportModalOpen] = useState(false);
 
-  // Mock data - replace with actual API call
-  const users: AdminUser[] = [
-    {
-      id: "1",
-      name: "Jean Dupont",
-      email: "jean.dupont@glitz.fr",
-      role: "super_admin",
-      status: "active",
-      lastLogin: "2025-01-15 10:30",
-      createdAt: "2024-01-15",
-    },
-    {
-      id: "2",
-      name: "Marie Martin",
-      email: "marie.martin@glitz.fr",
-      role: "admin",
-      status: "active",
-      lastLogin: "2025-01-14 15:20",
-      createdAt: "2024-02-20",
-    },
-    {
-      id: "3",
-      name: "Pierre Bernard",
-      email: "pierre.bernard@glitz.fr",
-      role: "moderator",
-      status: "active",
-      lastLogin: "2025-01-13 09:15",
-      createdAt: "2024-03-10",
-    },
-    {
-      id: "4",
-      name: "Sophie Laurent",
-      email: "sophie.laurent@glitz.fr",
-      role: "viewer",
-      status: "inactive",
-      lastLogin: "2025-01-10 14:45",
-      createdAt: "2024-04-05",
-    },
-  ];
+  // Charger les utilisateurs au montage du composant
+  useEffect(() => {
+    fetchUsers();
+  }, []);
+
+  const fetchUsers = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const data = await getAdminUsers();
+      setUsers(data);
+    } catch (err) {
+      const errorMessage =
+        err instanceof Error ? err.message : "Erreur lors du chargement";
+      setError(errorMessage);
+      console.error("Erreur lors du chargement des utilisateurs:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const filteredUsers = users.filter(
     (user) =>
