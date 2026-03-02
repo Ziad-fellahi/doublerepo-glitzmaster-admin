@@ -52,7 +52,6 @@ export default function EditSchoolPage() {
 
         if (response.ok) {
           const data = await response.json();
-          // 🔥 MAGIE DE REACT HOOK FORM : On injecte les données de la DB directement dans les inputs !
           reset({
             name: data.name,
             num_siret: data.num_siret,
@@ -129,7 +128,7 @@ export default function EditSchoolPage() {
         <div className="flex items-start justify-between gap-4 mb-6">
           <div>
             <h1 className="text-xl font-semibold text-gray-900">
-              Modifier l'école
+              Modifier l&apos;école
             </h1>
             <p className="text-sm text-gray-500">
               Mettez à jour les informations de cette auto-école.
@@ -144,7 +143,7 @@ export default function EditSchoolPage() {
           
           <div className="space-y-1">
             <label className="text-sm font-medium text-gray-700" htmlFor="name">
-              Nom de l'école
+              Nom de l&apos;école
             </label>
             <input
               id="name"

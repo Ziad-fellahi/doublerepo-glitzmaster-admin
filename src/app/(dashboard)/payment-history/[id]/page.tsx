@@ -8,6 +8,25 @@ import { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import Cookies from 'js-cookie';
 
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+
+interface RawPayment {
+  _id: string;
+  amount: number;
+  status?: string;
+  paidDate?: string | null;
+  dueDate?: string | null;
+  createdAt?: string;
+  invoiceNumber?: string;
+  schoolId?: string | {
+    _id: string;
+    name?: string;
+    total_paid_lifetime?: number;
+    email?: string;
+    phone?: string;
+  };
+}
+
 // Interface pour l'historique mensuel d'un paiement
 interface MonthlyPayment {
   _id: string;
@@ -43,18 +62,20 @@ export default function SchoolPaymentDetailsPage() {
 
   // Fonction pour récupérer le token proprement
   const getCleanToken = () => {
-    const rawToken = Cookies.get('token');
-    let cleanToken = "";
+    return Cookies.get('token') || "";
+  };
 
-    if (rawToken) {
-      try {
-        const tokenArray = JSON.parse(rawToken);
-        cleanToken = Array.isArray(tokenArray) ? tokenArray.join('.') : rawToken;
-      } catch (e) {
-        cleanToken = rawToken;
-      }
-    }
-    return cleanToken;
+  const normalizeStatus = (status: string | undefined): "pending" | "paid" | "overdue" => {
+    const value = (status || "").toLowerCase();
+    if (value === "paid" || value === "payé") return "paid";
+    if (value === "overdue" || value === "en_retard" || value === "late") return "overdue";
+    return "pending";
+  };
+
+  const toMonthLabel = (dateValue: string | null | undefined) => {
+    if (!dateValue) return "Période non définie";
+    const date = new Date(dateValue);
+    return date.toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
   };
 
   // Fonction pour décoder le JWT et extraire le rôle
@@ -98,7 +119,7 @@ export default function SchoolPaymentDetailsPage() {
         return;
       }
 
-      const response = await fetch(`http://localhost:4000/api/payments/school/${schoolId}`, {
+      const response = await fetch(`${API_BASE_URL}/api/payments/all`, {
         method: "GET",
         headers: {
           "Content-Type": "application/json",
@@ -108,9 +129,58 @@ export default function SchoolPaymentDetailsPage() {
 
       if (!response.ok) throw new Error(`Erreur HTTP: ${response.status}`);
 
-      const data = await response.json();
-      setSchoolInfo(data.school);
-      setPayments(data.payments);
+      const result = await response.json();
+      const rawPayments: RawPayment[] = Array.isArray(result)
+        ? result
+        : Array.isArray(result?.data)
+        ? result.data
+        : [];
+
+      const schoolPayments = rawPayments.filter((payment) => {
+        const schoolRef = payment.schoolId;
+        const paymentSchoolId = typeof schoolRef === "string" ? schoolRef : schoolRef?._id;
+        return paymentSchoolId === schoolId;
+      });
+
+      const mappedPayments: MonthlyPayment[] = schoolPayments
+        .map((payment) => {
+          const referenceDate = payment.dueDate || payment.createdAt || new Date().toISOString();
+          const month = referenceDate.slice(0, 7);
+          return {
+            _id: payment._id,
+            month,
+            monthLabel: toMonthLabel(referenceDate),
+            amount: Number(payment.amount || 0),
+            status: normalizeStatus(payment.status),
+            paidDate: payment.paidDate || null,
+            dueDate: payment.dueDate || payment.createdAt || new Date().toISOString(),
+            invoiceNumber: payment.invoiceNumber,
+          };
+        })
+        .sort((a, b) => new Date(b.dueDate).getTime() - new Date(a.dueDate).getTime());
+
+      setPayments(mappedPayments);
+
+      const schoolRef = schoolPayments[0]?.schoolId;
+      const paidLifetime = mappedPayments
+        .filter((payment) => payment.status === "paid")
+        .reduce((sum, payment) => sum + payment.amount, 0);
+
+      if (typeof schoolRef === "object" && schoolRef?._id) {
+        setSchoolInfo({
+          _id: schoolRef._id,
+          name: schoolRef.name || "Auto-école",
+          total_paid_lifetime: typeof schoolRef.total_paid_lifetime === "number" ? schoolRef.total_paid_lifetime : paidLifetime,
+          email: schoolRef.email,
+          phone: schoolRef.phone,
+        });
+      } else {
+        setSchoolInfo({
+          _id: schoolId,
+          name: "Auto-école",
+          total_paid_lifetime: paidLifetime,
+        });
+      }
     } catch (error) {
       console.error("Erreur lors du chargement:", error);
     } finally {

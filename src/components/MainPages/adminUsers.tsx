@@ -15,17 +15,11 @@ import {
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import Cookies from "js-cookie";
-
-interface AdminUser {
-  id: string;
-  name: string;
-  email: string;
-  role: "SUPER_ADMIN" | "OWNER";
-  status: "active" | "inactive" | "suspended";
-  lastLogin: string;
-  createdAt: string;
-}
+import {
+  getAdminUsers,
+  deleteAdminUser,
+  type AdminUser,
+} from "@/services/adminUsers";
 
 const roleLabels: Record<string, string> = {
   SUPER_ADMIN: "Super Admin",

@@ -64,8 +64,7 @@ export default function AdminUserAddPage() {
       }
 
       const payload = {
-        prenom: formData.prenom.trim(),
-        nom: formData.nom.trim(),
+        name: `${formData.prenom.trim()} ${formData.nom.trim()}`,
         email: formData.email.trim(),
         password: formData.password.trim(),
         role: formData.role,

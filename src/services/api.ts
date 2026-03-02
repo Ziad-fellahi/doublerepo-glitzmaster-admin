@@ -3,6 +3,8 @@
  * À adapter selon la structure de ton backend
  */
 
+import Cookies from 'js-cookie';
+
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
 interface ApiResponse<T> {
@@ -13,11 +15,11 @@ interface ApiResponse<T> {
 }
 
 /**
- * Récupère le token d'authentification depuis le localStorage
+ * Récupère le token d'authentification depuis les cookies
  */
 function getAuthToken(): string | null {
   if (typeof window === 'undefined') return null;
-  return localStorage.getItem('authToken');
+  return Cookies.get('token') || null;
 }
 
 /**

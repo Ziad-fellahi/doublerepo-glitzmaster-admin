@@ -8,6 +8,22 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Cookies from 'js-cookie';
 
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+
+interface RawPayment {
+  _id: string;
+  amount: number;
+  status?: string;
+  paidDate?: string | null;
+  dueDate?: string | null;
+  createdAt?: string;
+  schoolId?: string | {
+    _id: string;
+    name?: string;
+    total_paid_lifetime?: number;
+  };
+}
+
 // Interface pour le résumé des paiements par école
 interface SchoolPaymentSummary {
   schoolId: string;
@@ -30,35 +46,34 @@ export default function PaymentsPage() {
   const [schools, setSchools] = useState<SchoolPaymentSummary[]>([]);
   const [userRole, setUserRole] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [useMockData, setUseMockData] = useState(false);
 
-  // Fonction pour récupérer le token proprement
+  // Fonction pour récupérer le token proprement depuis les cookies
   const getCleanToken = () => {
-    const rawToken = Cookies.get('token');
-    let cleanToken = "";
+    const token = Cookies.get('token');
+    return token || '';
+  };
 
-    if (rawToken) {
-      try {
-        const tokenArray = JSON.parse(rawToken);
-        cleanToken = Array.isArray(tokenArray) ? tokenArray.join('.') : rawToken;
-      } catch (e) {
-        cleanToken = rawToken;
-      }
-    }
-    return cleanToken;
+  const normalizeStatus = (status: string | undefined): "pending" | "paid" | "overdue" => {
+    const value = (status || "").toLowerCase();
+    if (value === "paid" || value === "payé") return "paid";
+    if (value === "overdue" || value === "en_retard" || value === "late") return "overdue";
+    return "pending";
   };
 
   // Fonction pour décoder le JWT et extraire le rôle
   const getUserRoleFromToken = () => {
     try {
       const token = getCleanToken();
-      if (!token) return null;
+      if (!token) {
+        return null;
+      }
 
-      // Décoder la partie payload du JWT (partie centrale entre les deux points)
-      const payload = token.split('.')[1];
-      if (!payload) return null;
+      const parts = token.split('.');
+      if (parts.length !== 3) {
+        return null;
+      }
 
-      // Décoder base64
+      const payload = parts[1];
       const decodedPayload = JSON.parse(atob(payload));
       return decodedPayload.role || null;
     } catch (error) {
@@ -121,7 +136,7 @@ export default function PaymentsPage() {
     },
   ];
 
-  // Fetch des données groupées par école
+  // Fetch des paiements puis agrégation côté frontend par école
   const fetchSchoolsSummary = async () => {
     try {
       setIsLoading(true);
@@ -134,7 +149,7 @@ export default function PaymentsPage() {
         return;
       }
 
-      const response = await fetch("http://localhost:4000/api/payments/summary-by-school", {
+      const response = await fetch(`${API_BASE_URL}/api/payments/all`, {
         method: "GET",
         headers: {
           "Content-Type": "application/json",
@@ -142,41 +157,93 @@ export default function PaymentsPage() {
         },
       });
 
-      if (response.status === 401 || response.status === 403) {
-        setError("Session expirée ou accès non autorisé. Redirection...");
-        setTimeout(() => router.push("/login"), 2000);
-        return;
-      }
-
-      if (response.status === 404) {
-        console.warn("⚠️ Route API non trouvée - Utilisation de données mock");
-        setError("⚠️ API backend non disponible. Données simulées affichées.");
-        setUseMockData(true);
-        setSchools(getMockData());
-        return;
-      }
-
       if (!response.ok) {
-        throw new Error(`Erreur serveur: ${response.status}`);
+        setError(`Erreur serveur ${response.status}`);
+        setSchools([]);
+        return;
       }
 
-      const data = await response.json();
-      
-      // Validation des données
-      if (!Array.isArray(data)) {
-        throw new Error("Format de données invalide reçu de l'API");
-      }
+      const result = await response.json();
+      const rawPayments: RawPayment[] = Array.isArray(result)
+        ? result
+        : Array.isArray(result?.data)
+        ? result.data
+        : [];
 
-      setSchools(data);
-      setUseMockData(false);
+      const groups = new Map<string, SchoolPaymentSummary>();
+      const now = new Date();
+
+      rawPayments.forEach((payment) => {
+        const schoolRef = payment.schoolId;
+        const schoolId = typeof schoolRef === "string" ? schoolRef : schoolRef?._id;
+
+        if (!schoolId) {
+          return;
+        }
+
+        const schoolName =
+          typeof schoolRef === "object" && schoolRef?.name
+            ? schoolRef.name
+            : schoolId;
+        const amount = Number(payment.amount || 0);
+        const status = normalizeStatus(payment.status);
+        const paidDate = payment.paidDate || null;
+        const dueDate = payment.dueDate || payment.createdAt || null;
+        const referenceDate = dueDate ? new Date(dueDate) : null;
+        const isCurrentMonth =
+          referenceDate &&
+          referenceDate.getMonth() === now.getMonth() &&
+          referenceDate.getFullYear() === now.getFullYear();
+
+        if (!groups.has(schoolId)) {
+          groups.set(schoolId, {
+            schoolId,
+            schoolName,
+            totalPaidLifetime: 0,
+            currentMonthAmount: 0,
+            lastPaymentStatus: "pending",
+            lastPaymentDate: null,
+            lastDueDate: null,
+            pendingCount: 0,
+            paidCount: 0,
+            overdueCount: 0,
+          });
+        }
+
+        const summary = groups.get(schoolId)!;
+
+        if (typeof schoolRef === "object" && typeof schoolRef?.total_paid_lifetime === "number") {
+          summary.totalPaidLifetime = schoolRef.total_paid_lifetime;
+        } else if (status === "paid") {
+          summary.totalPaidLifetime += amount;
+        }
+
+        if (isCurrentMonth) {
+          summary.currentMonthAmount += amount;
+        }
+
+        if (status === "paid") summary.paidCount += 1;
+        if (status === "pending") summary.pendingCount += 1;
+        if (status === "overdue") summary.overdueCount += 1;
+
+        const currentTimestamp = summary.lastDueDate ? new Date(summary.lastDueDate).getTime() : 0;
+        const nextTimestamp = dueDate ? new Date(dueDate).getTime() : 0;
+        if (nextTimestamp >= currentTimestamp) {
+          summary.lastPaymentStatus = status;
+          summary.lastPaymentDate = paidDate;
+          summary.lastDueDate = dueDate;
+        }
+      });
+
+      setSchools(Array.from(groups.values()));
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : "Erreur inconnue";
-      console.error("Erreur lors du chargement:", error);
-      setError(`Erreur de chargement: ${errorMessage}`);
-      
-      // Fallback sur données mock en cas d'erreur réseau
-      setUseMockData(true);
-      setSchools(getMockData());
+      const errorMsg = error instanceof Error ? error.message : "Erreur lors du chargement";
+      if (errorMsg.includes("Failed to fetch")) {
+        setError("Backend indisponible sur http://localhost:4000. Démarre le serveur backend puis réessaie.");
+      } else {
+        setError("Impossible de charger les paiements.");
+      }
+      setSchools([]);
     } finally {
       setIsLoading(false);
     }
@@ -211,7 +278,9 @@ export default function PaymentsPage() {
   };
 
   // Fonction utilitaire pour obtenir les styles dynamiques du statut (lecture seule)
-  const getStatusStyles = (status: string) => {
+  const getStatusStyles = (status: string | undefined) => {
+    if (!status) return "bg-gray-100 text-gray-800 border-gray-300";
+    
     const normalizedStatus = status.toLowerCase();
     
     if (normalizedStatus === "paid" || normalizedStatus === "payé") {
@@ -226,7 +295,7 @@ export default function PaymentsPage() {
   };
 
   // Badge de statut (non modifiable dans la vue principale)
-  const getStatusBadge = (status: string) => {
+  const getStatusBadge = (status: string | undefined) => {
     const styles = getStatusStyles(status);
     const labels: Record<string, string> = {
       paid: "Payé",
@@ -236,7 +305,7 @@ export default function PaymentsPage() {
     
     return (
       <span className={`px-3 py-1.5 text-xs font-bold uppercase rounded-lg border-2 ${styles}`}>
-        {labels[status] || status}
+        {labels[status || ""] || status || "Non défini"}
       </span>
     );
   };
@@ -273,48 +342,14 @@ export default function PaymentsPage() {
           </Button>
         </div>
 
-        {/* Message d'erreur/avertissement */}
+        {/* --- MESSAGE D'ERREUR --- */}
         {error && (
-          <div className={`border rounded-lg p-4 flex items-start gap-3 ${
-            useMockData 
-              ? 'bg-yellow-50 border-yellow-200' 
-              : 'bg-red-50 border-red-200'
-          }`}>
-            <div className={`flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold ${
-              useMockData 
-                ? 'bg-yellow-500 text-white' 
-                : 'bg-red-500 text-white'
-            }`}>
-              {useMockData ? '⚠' : '!'}
+          <div className="p-4 bg-red-50 border border-red-200 rounded-lg flex items-start gap-3">
+            <AlertCircle size={20} className="text-red-600 flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold text-red-900">Erreur</p>
+              <p className="text-sm text-red-700">{error}</p>
             </div>
-            <div className="flex-1">
-              <p className={`text-sm font-medium ${
-                useMockData ? 'text-yellow-800' : 'text-red-800'
-              }`}>
-                {useMockData ? 'Mode développement' : 'Erreur'}
-              </p>
-              <p className={`text-sm mt-1 ${
-                useMockData ? 'text-yellow-600' : 'text-red-600'
-              }`}>
-                {error}
-              </p>
-              {useMockData && (
-                <p className="text-xs text-yellow-500 mt-2">
-                  💡 Pour corriger: Créez la route <code className="bg-yellow-100 px-1 rounded">GET /api/payments/summary-by-school</code> dans votre backend NestJS
-                </p>
-              )}
-            </div>
-            <button
-              onClick={() => setError(null)}
-              className={`flex-shrink-0 transition ${
-                useMockData 
-                  ? 'text-yellow-400 hover:text-yellow-600' 
-                  : 'text-red-400 hover:text-red-600'
-              }`}
-              aria-label="Fermer"
-            >
-              ✕
-            </button>
           </div>
         )}
 
