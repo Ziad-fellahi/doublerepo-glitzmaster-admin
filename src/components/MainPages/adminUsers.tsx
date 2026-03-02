@@ -11,6 +11,7 @@ import {
   Plus,
   Search,
   Download,
+  X,
 } from "lucide-react";
 import { useState } from "react";
 
@@ -18,21 +19,21 @@ interface AdminUser {
   id: string;
   name: string;
   email: string;
-  role: "SUPER_ADMIN" | "admin" | "moderator" | "viewer";
+  role: "SUPER_ADMIN" | "OWNER";
   status: "active" | "inactive" | "suspended";
   lastLogin: string;
   createdAt: string;
 }
 
 const roleLabels: Record<string, string> = {
-  SUPER_ADMIN: "Super Admin",
+  super_admin: "Super Admin",
   admin: "Administrateur",
   moderator: "Modérateur",
   viewer: "Observateur",
 };
 
 const roleColors: Record<string, string> = {
-  SUPER_ADMIN: "bg-purple-100 text-purple-800",
+  super_admin: "bg-purple-100 text-purple-800",
   admin: "bg-indigo-100 text-indigo-800",
   moderator: "bg-blue-100 text-blue-800",
   viewer: "bg-gray-100 text-gray-800",
@@ -45,6 +46,10 @@ const statusColors: Record<string, string> = {
 };
 
 export default function AdminUsersPage() {
+  const router = useRouter();
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedUsers, setSelectedUsers] = useState<string[]>([]);
 
@@ -54,7 +59,7 @@ export default function AdminUsersPage() {
       id: "1",
       name: "Jean Dupont",
       email: "jean.dupont@glitz.fr",
-      role: "SUPER_ADMIN",
+      role: "super_admin",
       status: "active",
       lastLogin: "2025-01-15 10:30",
       createdAt: "2024-01-15",
@@ -90,13 +95,192 @@ export default function AdminUsersPage() {
 
   const filteredUsers = users.filter(
     (user) =>
-      user.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      user.email.toLowerCase().includes(searchQuery.toLowerCase())
+      user.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      user.email?.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const handleExport = () => {
-    // Implement CSV/PDF export
-    console.log("Exporting users...");
+  const handleDelete = async (userId: string) => {
+    if (confirm("Êtes-vous sûr de vouloir supprimer cet utilisateur ?")) {
+      try {
+        await deleteAdminUser(userId);
+        setUsers((prevUsers) => prevUsers.filter((u) => u.id !== userId));
+        // Optionnel: afficher un message de succès
+        console.log("Utilisateur supprimé avec succès");
+      } catch (err) {
+        const errorMessage =
+          err instanceof Error ? err.message : "Erreur lors de la suppression";
+        setError(errorMessage);
+        console.error("Erreur lors de la suppression:", err);
+      }
+    }
+  };
+
+  const handleDeleteMultiple = async () => {
+    if (
+      confirm(
+        `Êtes-vous sûr de vouloir supprimer ${selectedUsers.length} utilisateur(s) ?"`
+      )
+    ) {
+      try {
+        for (const userId of selectedUsers) {
+          await deleteAdminUser(userId);
+        }
+        setUsers((prevUsers) =>
+          prevUsers.filter((u) => !selectedUsers.includes(u.id))
+        );
+        setSelectedUsers([]);
+        console.log("Utilisateurs supprimés avec succès");
+      } catch (err) {
+        const errorMessage =
+          err instanceof Error ? err.message : "Erreur lors de la suppression";
+        setError(errorMessage);
+        console.error("Erreur lors de la suppression:", err);
+      }
+    }
+  };
+
+  const openExportModal = () => {
+    setIsExportModalOpen(true);
+  };
+
+  const closeExportModal = () => {
+    setIsExportModalOpen(false);
+  };
+
+  const getExportFileDate = () => {
+    return new Date().toISOString().split("T")[0];
+  };
+
+  const exportUsersToCsv = () => {
+    const rows = filteredUsers.map((user) => ({
+      nom: user.name || "",
+      email: user.email || "",
+      role: roleLabels[user.role] || user.role || "Non défini",
+      statut:
+        user.status === "active"
+          ? "Actif"
+          : user.status === "inactive"
+          ? "Inactif"
+          : "Suspendu",
+      // derniereConnexion: user.lastLogin || "",
+      creeLe: user.createdAt || "",
+    }));
+
+    const headers = [
+      "Nom",
+      "Email",
+      "Rôle",
+      "Statut",
+      // "Dernière connexion",
+      "Créé le",
+    ];
+
+    const escapeCsvValue = (value: string) => `"${value.replace(/"/g, '""')}"`;
+
+    const csvContent = [
+      headers.join(","),
+      ...rows.map((row) =>
+        [
+          escapeCsvValue(row.nom),
+          escapeCsvValue(row.email),
+          escapeCsvValue(row.role),
+          escapeCsvValue(row.statut),
+          // escapeCsvValue(row.derniereConnexion),
+          escapeCsvValue(row.creeLe),
+        ].join(",")
+      ),
+    ].join("\n");
+
+    const blob = new Blob([`\uFEFF${csvContent}`], {
+      type: "text/csv;charset=utf-8;",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `admin-users-${getExportFileDate()}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const exportUsersToPdf = () => {
+    const exportWindow = window.open("", "_blank");
+
+    if (!exportWindow) {
+      setError("Impossible d'ouvrir la fenêtre d'export PDF. Autorisez les pop-ups.");
+      return;
+    }
+
+    const rowsHtml = filteredUsers
+      .map(
+        (user) => `
+          <tr>
+            <td>${user.name || ""}</td>
+            <td>${user.email || ""}</td>
+            <td>${roleLabels[user.role] || user.role || "Non défini"}</td>
+            <td>${
+              user.status === "active"
+                ? "Actif"
+                : user.status === "inactive"
+                ? "Inactif"
+                : "Suspendu"
+            }</td>
+            <!-- <td>${user.lastLogin || ""}</td> -->
+            <td>${user.createdAt || ""}</td>
+          </tr>
+        `
+      )
+      .join("");
+
+    exportWindow.document.write(`
+      <html>
+        <head>
+          <title>Export Utilisateurs Administrateurs</title>
+          <style>
+            body { font-family: Arial, sans-serif; padding: 24px; color: #111827; }
+            h1 { margin: 0 0 8px 0; font-size: 22px; }
+            p { margin: 0 0 16px 0; color: #4B5563; }
+            table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+            th, td { border: 1px solid #D1D5DB; padding: 8px; text-align: left; font-size: 12px; }
+            th { background: #F3F4F6; }
+          </style>
+        </head>
+        <body>
+          <h1>Liste des utilisateurs administrateurs</h1>
+          <p>Export du ${new Date().toLocaleString("fr-FR")} • ${filteredUsers.length} utilisateur(s)</p>
+          <table>
+            <thead>
+              <tr>
+                <th>Nom</th>
+                <th>Email</th>
+                <th>Rôle</th>
+                <th>Statut</th>
+                <!-- <th>Dernière connexion</th> -->
+                <th>Créé le</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHtml}
+            </tbody>
+          </table>
+        </body>
+      </html>
+    `);
+
+    exportWindow.document.close();
+    exportWindow.focus();
+    exportWindow.print();
+  };
+
+  const handleExportChoice = (format: "csv" | "pdf") => {
+    if (format === "csv") {
+      exportUsersToCsv();
+    } else {
+      exportUsersToPdf();
+    }
+
+    closeExportModal();
   };
 
   return (
@@ -107,19 +291,75 @@ export default function AdminUsersPage() {
           subtitle="Gérez les utilisateurs et leurs permissions"
         />
         <div className="flex gap-2">
-          <Button icon={<Plus size={16} />} variant="primary" size="md">
+          <Button 
+            icon={<Plus size={16} />} 
+            variant="primary" 
+            size="md"
+            onClick={() => router.push("/admin/users/new")}
+          >
             Ajouter un Utilisateur
           </Button>
           <Button
             icon={<Download size={16} />}
             variant="secondary"
             size="md"
-            onClick={handleExport}
+            onClick={openExportModal}
           >
             Exporter
           </Button>
         </div>
       </div>
+
+      {isExportModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-2xl">
+            <div className="mb-4 flex items-start justify-between">
+              <div>
+                <h3 className="text-lg font-semibold text-gray-900">Exporter les utilisateurs</h3>
+                <p className="mt-1 text-sm text-gray-600">
+                  Choisissez le format d'export souhaité.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeExportModal}
+                className="rounded-md p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-700"
+                aria-label="Fermer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <Button
+                type="button"
+                variant="primary"
+                size="md"
+                onClick={() => handleExportChoice("csv")}
+                className="w-full"
+              >
+                Exporter en CSV
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="md"
+                onClick={() => handleExportChoice("pdf")}
+                className="w-full"
+              >
+                Exporter en PDF
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Error Message */}
+      {error && (
+        <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-sm text-red-600">
+          Erreur: {error}
+        </div>
+      )}
 
       {/* Search Bar */}
       <div className="flex gap-2">
@@ -134,6 +374,7 @@ export default function AdminUsersPage() {
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Rechercher par nom ou email..."
             className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            disabled={loading}
           />
         </div>
       </div>
@@ -144,7 +385,13 @@ export default function AdminUsersPage() {
         selectedItems={selectedUsers}
         onSelectedItemsChange={setSelectedUsers}
         groupActionsbutton={
-          <Button variant="danger" size="sm" icon={<Trash size={16} />}>
+          <Button
+            variant="danger"
+            size="sm"
+            icon={<Trash size={16} />}
+            onClick={handleDeleteMultiple}
+            disabled={loading}
+          >
             Supprimer ({selectedUsers.length})
           </Button>
         }
@@ -154,20 +401,26 @@ export default function AdminUsersPage() {
           <Table.HeadCell>Email</Table.HeadCell>
           <Table.HeadCell>Rôle</Table.HeadCell>
           <Table.HeadCell>Statut</Table.HeadCell>
-          <Table.HeadCell>Dernière Connexion</Table.HeadCell>
+          {/* <Table.HeadCell>Dernière Connexion</Table.HeadCell> */}
           <Table.HeadCell>Créé le</Table.HeadCell>
           <Table.HeadCell>Actions</Table.HeadCell>
         </Table.Head>
         <Table.Body>
-          {filteredUsers.length === 0 ? (
-            <Table.Row>
+          {loading ? (
+            <Table.Row key="loading">
+              <Table.Cell className="text-center py-8 text-gray-500">
+                Chargement...
+              </Table.Cell>
+            </Table.Row>
+          ) : filteredUsers.length === 0 ? (
+            <Table.Row key="empty">
               <Table.Cell className="text-center py-8 text-gray-500">
                 Aucun utilisateur trouvé
               </Table.Cell>
             </Table.Row>
           ) : (
-            filteredUsers.map((user) => (
-              <Table.Row key={user.id} id={user.id}>
+            filteredUsers.map((user, index) => (
+              <Table.Row key={user.id || `user-${index}`} id={user.id}>
                 <Table.Cell>
                   <div className="flex items-center gap-2">
                     <div className="w-8 h-8 bg-indigo-100 rounded-full flex items-center justify-center">
@@ -184,10 +437,10 @@ export default function AdminUsersPage() {
                 <Table.Cell>
                   <span
                     className={`px-2 py-1 text-xs font-medium rounded-full ${
-                      roleColors[user.role]
+                      roleColors[user.role] || 'bg-gray-100 text-gray-800'
                     }`}
                   >
-                    {roleLabels[user.role]}
+                    {roleLabels[user.role] || user.role || 'Non défini'}
                   </span>
                 </Table.Cell>
                 <Table.Cell>
@@ -203,7 +456,7 @@ export default function AdminUsersPage() {
                       : "Suspendu"}
                   </span>
                 </Table.Cell>
-                <Table.Cell>{user.lastLogin}</Table.Cell>
+                {/* <Table.Cell>{user.lastLogin}</Table.Cell> */}
                 <Table.Cell>{user.createdAt}</Table.Cell>
                 <Table.Cell>
                   <div className="flex gap-2">
@@ -212,6 +465,8 @@ export default function AdminUsersPage() {
                       size="sm"
                       variant="ghost"
                       title="Modifier"
+                      link={user.id ? `/admin/users/${user.id}` : undefined}
+                      disabled={loading || !user.id}
                     >
                       Modifier
                     </Button>
@@ -220,6 +475,8 @@ export default function AdminUsersPage() {
                       size="sm"
                       variant="danger"
                       title="Supprimer"
+                      onClick={() => handleDelete(user.id)}
+                      disabled={loading}
                     >
                       Supprimer
                     </Button>
