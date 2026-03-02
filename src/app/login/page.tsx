@@ -56,8 +56,9 @@ export default function LoginPage() {
         throw new Error(data.message || "Identifiants incorrects");
       }
 
-      // 1. Enregistre le Token dans le COOKIE
+      // 1. Enregistre le Token dans le COOKIE ET le localStorage
       document.cookie = `token=${data.access_token}; path=/; max-age=3600; SameSite=Lax`;
+      localStorage.setItem("authToken", data.access_token);
 
       // 2. Enregistre le Prénom ET le Nom dans le localStorage
       if (data.user) {

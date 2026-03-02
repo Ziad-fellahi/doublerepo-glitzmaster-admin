@@ -13,25 +13,70 @@ interface ApiResponse<T> {
 }
 
 /**
+ * Récupère le token d'authentification depuis le localStorage
+ */
+function getAuthToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  return localStorage.getItem('authToken');
+}
+
+/**
+ * Récupère le message d'erreur détaillé du backend
+ */
+async function getErrorMessage(response: Response): Promise<string> {
+  try {
+    const data = await response.json();
+    return (
+      data.message ||
+      data.error ||
+      data.errors?.[0]?.message ||
+      `Erreur serveur ${response.status}`
+    );
+  } catch {
+    return `Erreur serveur ${response.status}`;
+  }
+}
+
+/**
+ * Construit les headers avec authentification si disponible
+ */
+function getHeaders(): HeadersInit {
+  const headers: HeadersInit = {
+    'Content-Type': 'application/json',
+  };
+
+  const token = getAuthToken();
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  return headers;
+}
+
+/**
  * Fonction générique pour les appels GET
  */
 export async function apiGet<T>(endpoint: string): Promise<T> {
   try {
     const response = await fetch(`${API_BASE_URL}${endpoint}`, {
       method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        // Add auth token if needed
-        // 'Authorization': `Bearer ${token}`
-      },
+      headers: getHeaders(),
     });
 
     if (!response.ok) {
-      throw new Error(`API error: ${response.status}`);
+      const errorMessage = await getErrorMessage(response);
+      throw new Error(errorMessage);
     }
 
-    const result: ApiResponse<T> = await response.json();
-    return result.data as T;
+    const result = await response.json();
+    
+    // Si le backend renvoie directement un tableau ou un objet (pas de wrapper { data })
+    // on le retourne tel quel, sinon on extrait result.data
+    if (Array.isArray(result)) {
+      return result as T;
+    }
+    
+    return (result.data || result) as T;
   } catch (error) {
     console.error(`GET ${endpoint} failed:`, error);
     throw error;
@@ -45,19 +90,22 @@ export async function apiPost<T>(endpoint: string, data: unknown): Promise<T> {
   try {
     const response = await fetch(`${API_BASE_URL}${endpoint}`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        // 'Authorization': `Bearer ${token}`
-      },
+      headers: getHeaders(),
       body: JSON.stringify(data),
     });
 
     if (!response.ok) {
-      throw new Error(`API error: ${response.status}`);
+      const errorMessage = await getErrorMessage(response);
+      throw new Error(errorMessage);
     }
 
-    const result: ApiResponse<T> = await response.json();
-    return result.data as T;
+    const result = await response.json();
+    
+    if (Array.isArray(result)) {
+      return result as T;
+    }
+    
+    return (result.data || result) as T;
   } catch (error) {
     console.error(`POST ${endpoint} failed:`, error);
     throw error;
@@ -69,21 +117,36 @@ export async function apiPost<T>(endpoint: string, data: unknown): Promise<T> {
  */
 export async function apiPatch<T>(endpoint: string, data: unknown): Promise<T> {
   try {
-    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        // 'Authorization': `Bearer ${token}`
-      },
-      body: JSON.stringify(data),
+    const jsonBody = JSON.stringify(data);
+    console.log('🔄 PATCH REQUEST:', {
+      endpoint,
+      data,
+      body: jsonBody,
+      headers: getHeaders(),
     });
 
+    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+      method: 'PATCH',
+      headers: getHeaders(),
+      body: jsonBody,
+    });
+
+    console.log('📥 PATCH RESPONSE STATUS:', response.status, response.statusText);
+
     if (!response.ok) {
-      throw new Error(`API error: ${response.status}`);
+      const errorMessage = await getErrorMessage(response);
+      console.error('❌ PATCH ERROR RESPONSE:', errorMessage);
+      throw new Error(errorMessage);
     }
 
-    const result: ApiResponse<T> = await response.json();
-    return result.data as T;
+    const result = await response.json();
+    console.log('✅ PATCH SUCCESS:', result);
+    
+    if (Array.isArray(result)) {
+      return result as T;
+    }
+    
+    return (result.data || result) as T;
   } catch (error) {
     console.error(`PATCH ${endpoint} failed:`, error);
     throw error;
@@ -97,18 +160,21 @@ export async function apiDelete<T>(endpoint: string): Promise<T> {
   try {
     const response = await fetch(`${API_BASE_URL}${endpoint}`, {
       method: 'DELETE',
-      headers: {
-        'Content-Type': 'application/json',
-        // 'Authorization': `Bearer ${token}`
-      },
+      headers: getHeaders(),
     });
 
     if (!response.ok) {
-      throw new Error(`API error: ${response.status}`);
+      const errorMessage = await getErrorMessage(response);
+      throw new Error(errorMessage);
     }
 
-    const result: ApiResponse<T> = await response.json();
-    return result.data as T;
+    const result = await response.json();
+    
+    if (Array.isArray(result)) {
+      return result as T;
+    }
+    
+    return (result.data || result) as T;
   } catch (error) {
     console.error(`DELETE ${endpoint} failed:`, error);
     throw error;
