@@ -188,7 +188,7 @@ export default function SchoolPage() {
       </div>
 
       <div className="p-4 flex flex-wrap gap-2 items-center justify-start">
-        <Button size="sm" icon={<Edit size={16} />} variant="primary">
+        <Button size="sm" icon={<Edit size={16} />} variant="primary" link={`/schools/${schoolId}/edit`}>
           Modifier
         </Button>
         <Button size="sm" icon={<Lock size={16} />} variant="danger">
