@@ -195,7 +195,7 @@ export default function SchoolPage() {
           Bloquer
         </Button>
         <Button size="sm" icon={<MailIcon size={16} />} variant="success">
-          Générer l'accès
+          Générer l&apos;accès
         </Button>
         <Button size="sm" icon={<User size={16} />}>
           Ajouter un utilisateur
