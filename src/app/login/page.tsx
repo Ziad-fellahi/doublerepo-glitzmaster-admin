@@ -6,6 +6,7 @@ import { Eye, EyeOff, AlertCircle } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect} from "react";
+import Cookies from "js-cookie";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -56,9 +57,12 @@ export default function LoginPage() {
         throw new Error(data.message || "Identifiants incorrects");
       }
 
-      // 1. Enregistre le Token dans le COOKIE ET le localStorage
-      document.cookie = `token=${data.access_token}; path=/; max-age=3600; SameSite=Lax`;
-      localStorage.setItem("authToken", data.access_token);
+      // 1. Enregistre le Token dans le COOKIE
+      Cookies.set('token', data.access_token, {
+        path: '/',
+        expires: 1,
+        sameSite: 'lax'
+      });
 
       // 2. Enregistre le Prénom ET le Nom dans le localStorage
       if (data.user) {
