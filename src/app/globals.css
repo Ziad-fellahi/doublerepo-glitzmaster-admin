@@ -77,3 +77,23 @@ body {
     @apply bg-background text-foreground;
   }
 }
+
+/* Styles pour les options du select de statut - Force le fond blanc */
+select option {
+  background-color: white !important;
+  color: black !important;
+  font-weight: normal !important;
+  padding: 8px !important;
+}
+
+/* Supprime le fond coloré des options sélectionnées dans le dropdown */
+select option:checked {
+  background-color: #e5e7eb !important;
+  color: black !important;
+}
+
+/* Styles pour Chrome et Edge */
+select option:hover {
+  background-color: #f3f4f6 !important;
+  color: black !important;
+}

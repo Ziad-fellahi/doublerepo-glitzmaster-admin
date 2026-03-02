@@ -9,7 +9,7 @@ export interface AdminUser {
   id: string;
   name: string;
   email: string;
-  role: 'super_admin' | 'admin' | 'moderator' | 'viewer';
+  role: 'SUPER_ADMIN' | 'admin' | 'moderator' | 'viewer';
   status: 'active' | 'inactive' | 'suspended';
   lastLogin: string;
   createdAt: string;
@@ -19,13 +19,13 @@ export interface CreateAdminUserPayload {
   name: string;
   email: string;
   password: string;
-  role: 'super_admin' | 'admin' | 'moderator' | 'viewer';
+  role: 'SUPER_ADMIN' | 'admin' | 'moderator' | 'viewer';
 }
 
 export interface UpdateAdminUserPayload {
   name?: string;
   email?: string;
-  role?: 'super_admin' | 'admin' | 'moderator' | 'viewer';
+  role?: 'SUPER_ADMIN' | 'admin' | 'moderator' | 'viewer';
   status?: 'active' | 'inactive' | 'suspended';
 }
 
@@ -117,7 +117,7 @@ export async function changeAdminUserStatus(
  */
 export async function changeAdminUserRole(
   id: string,
-  role: 'super_admin' | 'admin' | 'moderator' | 'viewer'
+  role: 'SUPER_ADMIN' | 'admin' | 'moderator' | 'viewer'
 ): Promise<AdminUser> {
   try {
     const updatedUser = await updateAdminUser(id, { role });

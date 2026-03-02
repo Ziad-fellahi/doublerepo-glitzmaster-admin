@@ -18,21 +18,21 @@ interface AdminUser {
   id: string;
   name: string;
   email: string;
-  role: "super_admin" | "admin" | "moderator" | "viewer";
+  role: "SUPER_ADMIN" | "admin" | "moderator" | "viewer";
   status: "active" | "inactive" | "suspended";
   lastLogin: string;
   createdAt: string;
 }
 
 const roleLabels: Record<string, string> = {
-  super_admin: "Super Admin",
+  SUPER_ADMIN: "Super Admin",
   admin: "Administrateur",
   moderator: "Modérateur",
   viewer: "Observateur",
 };
 
 const roleColors: Record<string, string> = {
-  super_admin: "bg-purple-100 text-purple-800",
+  SUPER_ADMIN: "bg-purple-100 text-purple-800",
   admin: "bg-indigo-100 text-indigo-800",
   moderator: "bg-blue-100 text-blue-800",
   viewer: "bg-gray-100 text-gray-800",
@@ -54,7 +54,7 @@ export default function AdminUsersPage() {
       id: "1",
       name: "Jean Dupont",
       email: "jean.dupont@glitz.fr",
-      role: "super_admin",
+      role: "SUPER_ADMIN",
       status: "active",
       lastLogin: "2025-01-15 10:30",
       createdAt: "2024-01-15",
@@ -171,7 +171,7 @@ export default function AdminUsersPage() {
                 <Table.Cell>
                   <div className="flex items-center gap-2">
                     <div className="w-8 h-8 bg-indigo-100 rounded-full flex items-center justify-center">
-                      {user.role === "super_admin" ? (
+                      {user.role === "SUPER_ADMIN" ? (
                         <Shield size={16} className="text-indigo-600" />
                       ) : (
                         <User size={16} className="text-indigo-600" />
