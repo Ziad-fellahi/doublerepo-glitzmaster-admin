@@ -18,6 +18,8 @@ export interface AdminUser {
 export interface CreateAdminUserPayload {
   nom: string;
   prenom: string;
+  nom: string;
+  prenom: string;
   email: string;
   password: string;
   role: 'SUPER_ADMIN' | 'OWNER';
@@ -153,6 +155,23 @@ function toApiUpdatePayload(
   return updatePayload;
 }
 
+function toApiCreatePayload(
+  payload: CreateAdminUserPayload
+): Record<string, unknown> {
+  console.log('🔄 FUNCTION CALLED: toApiCreatePayload - timestamp:', new Date().toISOString());
+  const createPayload: Record<string, unknown> = {
+    nom: payload.nom,
+    prenom: payload.prenom,
+    email: payload.email,
+    password: payload.password,
+    role: payload.role,
+  };
+
+  console.log('📤 CREATE PAYLOAD INPUT:', JSON.stringify(payload, (key, value) => key === 'password' ? '***' : value, 2));
+  console.log('📤 CREATE PAYLOAD OUTPUT:', JSON.stringify(createPayload, (key, value) => key === 'password' ? '***' : value, 2));
+  return createPayload;
+}
+
 /**
  * Récupère la liste de tous les utilisateurs administrateurs
  */
@@ -187,9 +206,19 @@ export async function getAdminUserById(id: string): Promise<AdminUser> {
  */
 export async function createAdminUser(payload: CreateAdminUserPayload): Promise<AdminUser> {
   try {
-    console.log('🔄 Payload envoyé à /api/admin/users:', payload);
-    const newUser = await apiPost<any>('/api/admin/users', payload);
-    console.log('✅ Réponse de création:', newUser);
+    console.log('DEBUG: createAdminUser received payload:', {
+      nom: payload.nom,
+      prenom: payload.prenom,
+      email: payload.email,
+      password: '***',
+      role: payload.role,
+    });
+    const createPayload = toApiCreatePayload(payload);
+    console.log('DEBUG: createAdminUser sending to API:', {
+      ...createPayload,
+      password: '***',
+    });
+    const newUser = await apiPost<any>('/api/admin/users', createPayload);
     return mapAdminUser(newUser);
   } catch (error) {
     console.error('Erreur lors de la création d\'un utilisateur admin:', error);

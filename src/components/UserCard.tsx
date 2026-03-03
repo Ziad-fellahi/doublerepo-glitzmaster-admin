@@ -45,7 +45,8 @@ export default function UserCard({ user }: UserCardProps) {
         <Button size="sm" icon={<Eye size={16} />} variant="secondary">
           Voir
         </Button>
-        <Button size="sm" icon={<Edit size={16} />} variant="primary">
+        
+        <Button onClick={() => window.location.href = `/schools/${user.ownedSchools?.[0]}/users/${user._id}/edit`} size="sm" icon={<Mail size={16} />} variant="primary">
           Modifier
         </Button>
         <Button size="sm" icon={<Mail size={16} />} variant="success">
