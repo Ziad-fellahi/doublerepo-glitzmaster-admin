@@ -174,6 +174,7 @@ export async function apiPatch<T>(endpoint: string, data: unknown): Promise<T> {
       data,
       body: jsonBody,
       headers: getHeaders(),
+    });
     console.log(`🔧 PATCH ${endpoint}`, { payload: data });
     console.log(`   Champs du payload:`, Object.keys(data as object).join(', '));
     console.log(`   Vérification:`, {
