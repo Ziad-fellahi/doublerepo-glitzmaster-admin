@@ -8,10 +8,14 @@ import {
   CreditCard,
   Users,
   Headset,
+  RotateCcw,
 } from "lucide-react";
 import { Table } from "../Table";
 import Button from "../Button";
 import { Eye } from "lucide-react";
+import { useEffect, useState } from "react";
+import Cookies from "js-cookie";
+import { API_BASE_URL } from "@/services/api";
 
 interface StatCardProps {
   title: string;
@@ -21,6 +25,141 @@ interface StatCardProps {
   trend: "up" | "down";
 }
 
+interface SchoolSummary {
+  _id: string;
+  createdAt?: string | null;
+}
+
+interface PaymentSummary {
+  amount: number | string;
+  paidDate?: string | null;
+  createdAt?: string | null;
+}
+
+interface RecentActivityItem {
+  id: string;
+  type: "Paiement" | "Lead" | "Utilisateur" | "Support";
+  desc: string;
+  school: string;
+  date: string;
+}
+
+// Function to format ISO date to YYYY-MM-DD HH:mm:ss
+const formatDate = (dateString: string): string => {
+  try {
+    const date = new Date(dateString);
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    const hours = String(date.getHours()).padStart(2, "0");
+    const minutes = String(date.getMinutes()).padStart(2, "0");
+    const seconds = String(date.getSeconds()).padStart(2, "0");
+    return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
+  } catch {
+    return dateString;
+  }
+};
+
+const translatePaymentDescription = (description: string): string => {
+  const normalized = description.trim().toLowerCase();
+
+  const replacements: Array<[RegExp, string]> = [
+    [/\bpayment\b/gi, "paiement"],
+    [/\bstatus\b/gi, "statut"],
+    [/\bchanged\b/gi, "modifié"],
+    [/\bupdated\b/gi, "mis à jour"],
+    [/\bto\b/gi, "à"],
+    [/\bfrom\b/gi, "de"],
+    [/\bpaid\b/gi, "payé"],
+    [/\bpending\b/gi, "en attente"],
+    [/\blate\b/gi, "en retard"],
+    [/\boverdue\b/gi, "en retard"],
+    [/\bfailed\b/gi, "échoué"],
+    [/\bcancelled\b/gi, "annulé"],
+    [/\bcreated\b/gi, "créé"],
+  ];
+
+  let translated = normalized;
+  for (const [pattern, value] of replacements) {
+    translated = translated.replace(pattern, value);
+  }
+
+  if (!translated) {
+    return description;
+  }
+
+  return translated.charAt(0).toUpperCase() + translated.slice(1);
+};
+
+const formatActivityDescription = (activity: RecentActivityItem): string => {
+  if (activity.type !== "Paiement") {
+    return activity.desc;
+  }
+
+  return translatePaymentDescription(activity.desc);
+};
+
+const getPaymentDescriptionColor = (description: string): string => {
+  const normalized = description.toLowerCase();
+
+  if (normalized.includes("retard") || normalized.includes("late") || normalized.includes("overdue")) {
+    return "text-red-700 bg-red-50 border-red-200";
+  }
+
+  if (normalized.includes("attente") || normalized.includes("pending")) {
+    return "text-amber-700 bg-amber-50 border-amber-200";
+  }
+
+  if (normalized.includes("payé") || normalized.includes("paid")) {
+    return "text-green-700 bg-green-50 border-green-200";
+  }
+
+  return "text-gray-700 bg-gray-50 border-gray-200";
+};
+
+const getActivityDescriptionColor = (activity: RecentActivityItem): string => {
+  if (activity.type === "Paiement") {
+    return getPaymentDescriptionColor(formatActivityDescription(activity));
+  }
+
+  const typeColors = {
+    Lead: "text-green-700 bg-green-50 border-green-200",
+    Utilisateur: "text-violet-700 bg-violet-50 border-violet-200",
+    Support: "text-rose-700 bg-rose-50 border-rose-200",
+  };
+
+  return typeColors[activity.type] || "text-gray-700 bg-gray-50 border-gray-200";
+};
+
+const getActivityTypeColor = (
+  type: RecentActivityItem["type"]
+): { bg: string; text: string; border: string } => {
+  const colors = {
+    Paiement: {
+      bg: "bg-blue-100",
+      text: "text-blue-700",
+      border: "border-blue-200",
+    },
+    Lead: {
+      bg: "bg-green-100",
+      text: "text-green-700",
+      border: "border-green-200",
+    },
+    Utilisateur: {
+      bg: "bg-violet-100",
+      text: "text-violet-700",
+      border: "border-violet-200",
+    },
+    Support: {
+      bg: "bg-rose-100",
+      text: "text-rose-700",
+      border: "border-rose-200",
+    },
+  };
+
+  return colors[type];
+};
+
 const StatCard: React.FC<StatCardProps> = ({
   title,
   value,
@@ -29,18 +168,24 @@ const StatCard: React.FC<StatCardProps> = ({
   trend,
 }) => {
   return (
-    <div className="bg-gray-50 rounded-lg p-6  ">
-      <div className="flex items-center justify-between mb-4">
-        <h3 className="text-sm font-medium text-gray-600">{title}</h3>
-        <div className="p-2 bg-indigo-50 rounded-lg text-indigo-600">
+    <div className="group rounded-xl border border-gray-200 bg-gradient-to-b from-white to-gray-50 p-6 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
+      <div className="mb-5 flex items-center justify-between">
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+          {title}
+        </h3>
+        <div className="rounded-lg bg-indigo-100 p-2.5 text-indigo-600 transition-colors group-hover:bg-indigo-200">
           {icon}
         </div>
       </div>
-      <div className="flex items-end justify-between">
-        <span className="text-3xl font-bold text-gray-900">{value}</span>
+      <div className="flex items-end justify-between gap-3">
+        <span className="text-3xl font-bold leading-none text-gray-900">
+          {value}
+        </span>
         <div
-          className={`flex items-center gap-1 text-sm ${
-            trend === "up" ? "text-green-600" : "text-red-600"
+          className={`flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold ${
+            trend === "up"
+              ? "bg-green-100 text-green-700"
+              : "bg-red-100 text-red-700"
           }`}
         >
           {trend === "up" ? (
@@ -56,20 +201,202 @@ const StatCard: React.FC<StatCardProps> = ({
 };
 
 export default function DashboardPage() {
+  const [totalSchools, setTotalSchools] = useState<number | null>(null);
+  const [paymentsThisMonth, setPaymentsThisMonth] = useState<number | null>(null);
+  const [schoolsChange, setSchoolsChange] = useState<number>(0);
+  const [paymentsChange, setPaymentsChange] = useState<number>(0);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [recentActivity, setRecentActivity] = useState<RecentActivityItem[]>([]);
+  const [isLoadingActivity, setIsLoadingActivity] = useState(true);
+  const [activityError, setActivityError] = useState<string | null>(null);
+
+  const calculatePercentChange = (current: number, previous: number): number => {
+    if (previous === 0) {
+      return current === 0 ? 0 : 100;
+    }
+
+    return Math.round(((current - previous) / previous) * 100);
+  };
+
+  const fetchDashboardStats = async () => {
+      setIsRefreshing(true);
+      setIsLoadingActivity(true);
+      setActivityError(null);
+      const token = Cookies.get("token");
+
+      if (!token) {
+        setIsRefreshing(false);
+        setIsLoadingActivity(false);
+        return;
+      }
+
+      try {
+        const [schoolsRes, paymentsRes, recentActivityRes] = await Promise.all([
+          fetch(`${API_BASE_URL}/api/schools`, {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }),
+          fetch(`${API_BASE_URL}/api/payments/all`, {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }),
+          fetch(`${API_BASE_URL}/api/dashboard/recent-activity?limit=10`, {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }),
+        ]);
+
+        if (schoolsRes.ok) {
+          const schoolsData = await schoolsRes.json();
+          const schoolsArray: SchoolSummary[] = Array.isArray(schoolsData)
+            ? schoolsData
+            : Array.isArray(schoolsData?.data)
+            ? schoolsData.data
+            : [];
+
+          const now = new Date();
+          const currentMonth = now.getMonth();
+          const currentYear = now.getFullYear();
+          const previousMonthDate = new Date(currentYear, currentMonth - 1, 1);
+          const previousMonth = previousMonthDate.getMonth();
+          const previousMonthYear = previousMonthDate.getFullYear();
+
+          const createdCurrentMonth = schoolsArray.filter((school) => {
+            if (!school.createdAt) {
+              return false;
+            }
+
+            const createdDate = new Date(school.createdAt);
+            return (
+              createdDate.getMonth() === currentMonth &&
+              createdDate.getFullYear() === currentYear
+            );
+          }).length;
+
+          const createdPreviousMonth = schoolsArray.filter((school) => {
+            if (!school.createdAt) {
+              return false;
+            }
+
+            const createdDate = new Date(school.createdAt);
+            return (
+              createdDate.getMonth() === previousMonth &&
+              createdDate.getFullYear() === previousMonthYear
+            );
+          }).length;
+
+          setTotalSchools(schoolsArray.length);
+          setSchoolsChange(
+            calculatePercentChange(createdCurrentMonth, createdPreviousMonth)
+          );
+        }
+
+        if (paymentsRes.ok) {
+          const paymentsData = await paymentsRes.json();
+          const paymentsArray: PaymentSummary[] = Array.isArray(paymentsData)
+            ? paymentsData
+            : Array.isArray(paymentsData?.data)
+            ? paymentsData.data
+            : [];
+
+          const now = new Date();
+          const currentMonth = now.getMonth();
+          const currentYear = now.getFullYear();
+          const previousMonthDate = new Date(currentYear, currentMonth - 1, 1);
+          const previousMonth = previousMonthDate.getMonth();
+          const previousMonthYear = previousMonthDate.getFullYear();
+
+          const currentMonthTotal = paymentsArray.reduce((sum, payment) => {
+            const referenceDate = payment.paidDate || payment.createdAt;
+            if (!referenceDate) {
+              return sum;
+            }
+
+            const paymentDate = new Date(referenceDate);
+            const isCurrentMonth =
+              paymentDate.getMonth() === currentMonth &&
+              paymentDate.getFullYear() === currentYear;
+
+            return isCurrentMonth ? sum + Number(payment.amount || 0) : sum;
+          }, 0);
+
+          const previousMonthTotal = paymentsArray.reduce((sum, payment) => {
+            const referenceDate = payment.paidDate || payment.createdAt;
+            if (!referenceDate) {
+              return sum;
+            }
+
+            const paymentDate = new Date(referenceDate);
+            const isPreviousMonth =
+              paymentDate.getMonth() === previousMonth &&
+              paymentDate.getFullYear() === previousMonthYear;
+
+            return isPreviousMonth ? sum + Number(payment.amount || 0) : sum;
+          }, 0);
+
+          setPaymentsThisMonth(currentMonthTotal);
+          setPaymentsChange(
+            calculatePercentChange(currentMonthTotal, previousMonthTotal)
+          );
+        }
+
+        if (recentActivityRes.ok) {
+          const activityData = await recentActivityRes.json();
+          const activityArray: RecentActivityItem[] = Array.isArray(activityData)
+            ? activityData
+            : Array.isArray(activityData?.data)
+            ? activityData.data
+            : [];
+
+          setRecentActivity(activityArray);
+        } else {
+          setRecentActivity([]);
+          setActivityError("Impossible de charger l'activité récente.");
+        }
+      } catch (error) {
+        console.error("Erreur lors du chargement des stats dashboard:", error);
+        setActivityError("Erreur réseau lors du chargement de l'activité récente.");
+      } finally {
+        setIsRefreshing(false);
+        setIsLoadingActivity(false);
+      }
+    };
+
+  useEffect(() => {
+    fetchDashboardStats();
+
+    const refreshInterval = setInterval(() => {
+      fetchDashboardStats();
+    }, 60000);
+
+    return () => clearInterval(refreshInterval);
+  }, []);
+
+  const formatCurrency = (value: number): string =>
+    new Intl.NumberFormat("fr-FR", {
+      style: "currency",
+      currency: "EUR",
+      maximumFractionDigits: 0,
+    }).format(value);
+
   const stats = [
     {
       title: "Total des Écoles",
-      value: "156",
-      change: 12,
+      value: totalSchools ?? "...",
+      change: schoolsChange,
       icon: <School size={20} />,
-      trend: "up" as const,
+      trend: schoolsChange >= 0 ? ("up" as const) : ("down" as const),
     },
     {
       title: "Paiements ce Mois",
-      value: "€24,850",
-      change: 8,
+      value:
+        paymentsThisMonth !== null ? formatCurrency(paymentsThisMonth) : "...",
+      change: paymentsChange,
       icon: <CreditCard size={20} />,
-      trend: "up" as const,
+      trend: paymentsChange >= 0 ? ("up" as const) : ("down" as const),
     },
     {
       title: "Nouveaux Leads",
@@ -88,24 +415,37 @@ export default function DashboardPage() {
   ];
 
   return (
-    <section className="bg-white rounded-lg p-4 lg:p-6 space-y-6">
-      <TitleHeader
-        title="Tableau de Bord"
-        subtitle="Vue d'ensemble de votre plateforme"
-      />
+    <section className="space-y-8 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm lg:p-6">
+      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+        <TitleHeader
+          title="Tableau de Bord"
+          subtitle="Vue d'ensemble de votre plateforme"
+        />
+        <Button
+          icon={<RotateCcw size={16} className={isRefreshing ? "animate-spin" : ""} />}
+          variant="secondary"
+          size="md"
+          onClick={fetchDashboardStats}
+          disabled={isRefreshing}
+        >
+          Actualiser
+        </Button>
+      </div>
 
-      {/* Stats Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
         {stats.map((stat, index) => (
           <StatCard key={index} {...stat} />
         ))}
       </div>
 
-      {/* Recent Activity */}
       <div className="mt-8">
-        <h2 className="text-xl font-semibold text-gray-900 mb-4">
-          Activité Récente
-        </h2>
+        <div className="mb-4 flex items-center gap-3">
+          <span className="h-6 w-1 rounded-full bg-indigo-600" />
+          <h2 className="text-xl font-semibold text-gray-900">
+            Activité Récente
+          </h2>
+        </div>
+        <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
         <Table>
           <Table.Head>
             <Table.HeadCell>Type</Table.HeadCell>
@@ -115,50 +455,60 @@ export default function DashboardPage() {
             <Table.HeadCell>Actions</Table.HeadCell>
           </Table.Head>
           <Table.Body>
-            {[
-              {
-                type: "Paiement",
-                desc: "Nouveau paiement reçu",
-                school: "Govo Ermont",
-                date: "2025-01-15 10:30",
-              },
-              {
-                type: "Lead",
-                desc: "Nouveau lead créé",
-                school: "Auto École Paris",
-                date: "2025-01-15 09:15",
-              },
-              {
-                type: "Utilisateur",
-                desc: "Nouvel utilisateur ajouté",
-                school: "École de Conduite Lyon",
-                date: "2025-01-14 16:45",
-              },
-              {
-                type: "Support",
-                desc: "Ticket résolu",
-                school: "Govo Ermont",
-                date: "2025-01-14 14:20",
-              },
-            ].map((activity, index) => (
-              <Table.Row key={index} id={`activity-${index}`}>
-                <Table.Cell>
-                  <span className="px-2 py-1 text-xs font-medium rounded-full bg-indigo-100 text-indigo-800">
-                    {activity.type}
-                  </span>
-                </Table.Cell>
-                <Table.Cell>{activity.desc}</Table.Cell>
-                <Table.Cell>{activity.school}</Table.Cell>
-                <Table.Cell>{activity.date}</Table.Cell>
-                <Table.Cell>
-                  <Button icon={<Eye size={16} />} size="sm" variant="ghost">
-                    Voir
-                  </Button>
+            {isLoadingActivity ? (
+              <Table.Row>
+                <Table.Cell className="text-center py-8 text-gray-500">
+                  Chargement...
                 </Table.Cell>
               </Table.Row>
-            ))}
+            ) : activityError ? (
+              <Table.Row>
+                <Table.Cell className="text-center py-8 text-red-600">
+                  {activityError}
+                </Table.Cell>
+              </Table.Row>
+            ) : recentActivity.length === 0 ? (
+              <Table.Row>
+                <Table.Cell className="text-center py-8 text-gray-500">
+                  Aucune activité récente
+                </Table.Cell>
+              </Table.Row>
+            ) : (
+              recentActivity.map((activity, index) => (
+                <Table.Row
+                  key={activity.id || `activity-${index}`}
+                  id={activity.id || `activity-${index}`}
+                  className="hover:bg-indigo-50/30 transition-colors duration-200 cursor-pointer"
+                >
+                  <Table.Cell>
+                    <span
+                      className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${
+                        getActivityTypeColor(activity.type).bg
+                      } ${getActivityTypeColor(activity.type).text} ${getActivityTypeColor(activity.type).border}`}
+                    >
+                      {activity.type}
+                    </span>
+                  </Table.Cell>
+                  <Table.Cell>
+                    <span
+                      className={`inline-flex rounded-md border px-2.5 py-1 text-sm font-medium ${getActivityDescriptionColor(activity)}`}
+                    >
+                      {formatActivityDescription(activity)}
+                    </span>
+                  </Table.Cell>
+                  <Table.Cell>{activity.school}</Table.Cell>
+                  <Table.Cell>{formatDate(activity.date)}</Table.Cell>
+                  <Table.Cell>
+                    <Button icon={<Eye size={16} />} size="sm" variant="ghost">
+                      Voir
+                    </Button>
+                  </Table.Cell>
+                </Table.Row>
+              ))
+            )}
           </Table.Body>
         </Table>
+        </div>
       </div>
     </section>
   );

@@ -90,6 +90,8 @@ export async function apiGet<T>(endpoint: string): Promise<T> {
  */
 export async function apiPost<T>(endpoint: string, data: unknown): Promise<T> {
   try {
+    console.log(`📤 POST ${endpoint}`, { payload: data });
+    console.log(`   Champs du payload:`, Object.keys(data as object).join(', '));
     const response = await fetch(`${API_BASE_URL}${endpoint}`, {
       method: 'POST',
       headers: getHeaders(),
@@ -119,25 +121,22 @@ export async function apiPost<T>(endpoint: string, data: unknown): Promise<T> {
  */
 export async function apiPatch<T>(endpoint: string, data: unknown): Promise<T> {
   try {
-    const jsonBody = JSON.stringify(data);
-    console.log('🔄 PATCH REQUEST:', {
-      endpoint,
-      data,
-      body: jsonBody,
-      headers: getHeaders(),
+    console.log(`🔧 PATCH ${endpoint}`, { payload: data });
+    console.log(`   Champs du payload:`, Object.keys(data as object).join(', '));
+    console.log(`   Vérification:`, {
+      'has "name"': 'name' in (data as object),
+      'has "nom"': 'nom' in (data as object),
+      'has "prenom"': 'prenom' in (data as object),
     });
 
     const response = await fetch(`${API_BASE_URL}${endpoint}`, {
       method: 'PATCH',
       headers: getHeaders(),
-      body: jsonBody,
+      body: JSON.stringify(data),
     });
-
-    console.log('📥 PATCH RESPONSE STATUS:', response.status, response.statusText);
 
     if (!response.ok) {
       const errorMessage = await getErrorMessage(response);
-      console.error('❌ PATCH ERROR RESPONSE:', errorMessage);
       throw new Error(errorMessage);
     }
 

@@ -59,14 +59,15 @@ interface TableRowProps {
   noDataText?: string;
   id?: string;
   enableSelection?: boolean;
+  onClick?: (e: React.MouseEvent<HTMLTableRowElement>) => void;
 }
 
-// Define table cell props
+// Define table cell props - handles both click and event propagation
 interface TableCellProps {
   className?: string;
   children: React.ReactNode;
   compact?: boolean;
-  onClick?: () => void;
+  onClick?: (e: React.MouseEvent<HTMLElement>) => void;
 }
 
 // Define table props
@@ -200,7 +201,7 @@ export const Table: React.FC<BaseTableProps> & {
       )}
       <div className="overflow-x-auto">
         <table
-          className={`min-w-full divide-y divide-gray-200  ${
+          className={`w-full divide-y divide-gray-200  ${
             bordered ? "border border-gray-200/50 " : ""
           }`}
         >
@@ -247,10 +248,10 @@ const TableHeadCell: React.FC<TableHeadCellProps> = ({
 }) => {
   return (
     <th
-      className={`px-3 py-2 text-left font-semibold text-sm text-gray-700 uppercase border-b border-gray-200/50 flex-1 ${className}`}
+      className={`px-6 py-4 text-left font-semibold text-xs text-gray-700 uppercase border-b border-gray-200/50 ${className}`}
     >
       <div className="flex items-center">
-        <span>{children}</span>
+        <span className="truncate">{children}</span>
       </div>
     </th>
   );
@@ -301,6 +302,7 @@ const TableRow: React.FC<TableRowProps> = ({
   noDataText,
   id,
   enableSelection,
+  onClick,
 }) => {
   if (noDataText) {
     return (
@@ -321,6 +323,7 @@ const TableRow: React.FC<TableRowProps> = ({
       className={`${className} ${
         hoverable ? "hover:bg-gray-50/70 transition-colors duration-150" : ""
       } `}
+      onClick={onClick}
     >
       {enableSelection && (
         <td className="whitespace-nowrap  w-12 ">
@@ -351,8 +354,8 @@ const TableCell: React.FC<TableCellProps> = ({
   return (
     <td
       className={`${
-        compact ? "px-2 py-1" : "px-3 py-2"
-      } whitespace-nowrap text-gray-800 flex-1 ${className}`}
+        compact ? "px-2 py-1" : "px-6 py-4"
+      } text-sm text-gray-800 ${className}`}
       onClick={onClick}
     >
       {children}

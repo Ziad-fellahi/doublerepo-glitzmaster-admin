@@ -98,6 +98,11 @@ export default function AdminUserEditPage({ userId }: AdminUserEditPageProps) {
         updatePayload.role = form.role;
       }
 
+      console.log('🔄 Structure du payload AVANT envoi:', JSON.stringify(updatePayload, null, 2));
+      console.log('🔴 Vérification: has field "name"?', 'name' in updatePayload);
+      console.log('🟢 Vérification: has field "nom"?', 'nom' in updatePayload);
+      console.log('🟢 Vérification: has field "prenom"?', 'prenom' in updatePayload);
+
       await updateAdminUser(userId, updatePayload);
 
       // NOTE: Le statut sera implémenté ultérieurement (TODO Backend)

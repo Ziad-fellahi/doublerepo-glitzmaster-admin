@@ -1,14 +1,14 @@
-import AdminUserEditPage from "@/components/MainPages/adminUserEdit";
+import AdminUserDetailPage from "@/components/MainPages/adminUserDetail";
 
-interface AdminUserEditRouteProps {
+interface AdminUserDetailRouteProps {
   params: Promise<{
     id: string;
   }>;
 }
 
-export default async function AdminUserEditRoute({
+export default async function AdminUserDetailRoute({
   params,
-}: AdminUserEditRouteProps) {
+}: AdminUserDetailRouteProps) {
   const { id } = await params;
-  return <AdminUserEditPage userId={id} />;
+  return <AdminUserDetailPage userId={id} />;
 }

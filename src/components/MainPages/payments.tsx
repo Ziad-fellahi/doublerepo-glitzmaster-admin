@@ -389,7 +389,7 @@ export default function PaymentsPage() {
             </Table.Head>
             <Table.Body>
               {filteredSchools.map((school) => (
-                <Table.Row key={school.schoolId}>
+                <Table.Row key={school.schoolId} className="hover:bg-blue-50/30 transition-colors duration-200 cursor-pointer">
                   <Table.Cell className="font-bold">{school.schoolName}</Table.Cell>
                   <Table.Cell className="font-medium">{school.currentMonthAmount} €</Table.Cell>
                   <Table.Cell className="font-black text-indigo-700 bg-indigo-50/30 italic">
