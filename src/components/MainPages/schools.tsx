@@ -55,7 +55,7 @@ export default function SchoolsPage() {
 
         if (response.ok) {
           const data = await response.json();
-          setSchools(data); // On met les écoles dans le state
+          setSchools(data); 
         } else {
           toast.error("Erreur", { description: "Impossible de charger les écoles." });
         }

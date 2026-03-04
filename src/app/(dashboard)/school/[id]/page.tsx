@@ -55,8 +55,8 @@ const paymentStatusLabels: Record<string, string> = {
 
 export default function SchoolPage() {
   const params = useParams();
-  const schoolId = Array.isArray(params?.id) ? params.id[0] : params?.id;
-  
+
+const schoolId = Array.isArray(params?.id) ? params.id[0] : params?.id;
   const [school, setSchool] = useState<School | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("paiements"); // Typo corrigée
@@ -197,7 +197,7 @@ export default function SchoolPage() {
         <Button size="sm" icon={<MailIcon size={16} />} variant="success">
           Générer l&apos;accès
         </Button>
-        <Button size="sm" icon={<User size={16} />}>
+        <Button size="sm" icon={<User size={16} />} onClick={() => window.location.href = `/schools/${schoolId}/users/new`} variant="primary">
           Ajouter un utilisateur
         </Button>
         <Button size="sm" icon={<MapPin size={16} />}>
