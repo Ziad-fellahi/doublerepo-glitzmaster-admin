@@ -88,7 +88,6 @@ export default function EditStaffPage() {
     if (!token) return;
 
     try {
-      // 🚀 On utilise PATCH pour mettre à jour
       const response = await fetch(`${API_BASE_URL}/api/admin/users/${userId}`, {
         method: "PATCH",
         headers: {
@@ -102,7 +101,7 @@ export default function EditStaffPage() {
         toast.success("Modifications enregistrées ! 🎉", {
           description: "Le profil de l'employé a été mis à jour.",
         });
-        router.push(`/schools/${schoolId}`); // Retour à la liste
+        router.push(`/schools/${schoolId}`);
       } else {
         const errorData = await response.json();
         toast.error("Erreur lors de la modification", {
