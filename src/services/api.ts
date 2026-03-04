@@ -5,7 +5,17 @@
 
 import Cookies from 'js-cookie';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+const rawApiBaseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+const API_BASE_URL = rawApiBaseUrl.replace(/\/+$/, '');
+
+function resolveApiUrl(endpoint: string): string {
+  if (/^https?:\/\//i.test(endpoint)) {
+    return endpoint;
+  }
+
+  const normalizedEndpoint = endpoint.replace(/^\/+/, '');
+  return `${API_BASE_URL}/${normalizedEndpoint}`;
+}
 
 interface ApiResponse<T> {
   success: boolean;
@@ -15,11 +25,42 @@ interface ApiResponse<T> {
 }
 
 /**
+ * Intercepteur de réponse centralisé pour les erreurs 401
+ * Gère les sessions expirées en redirigeant immédiatement vers login
+ */
+function handleUnauthorized(): Promise<never> {
+  // Nettoyage des données de session
+  Cookies.remove('token');
+  Cookies.remove('refresh_token');
+  localStorage.removeItem('user_prenom');
+  localStorage.removeItem('user_nom');
+  localStorage.removeItem('authToken'); // Pour compatibilité avec les anciens tokens
+  
+  // Redirection forcée immédiate
+  window.location.href = '/login';
+  
+  // Retourner une Promise qui ne se résout jamais pour bloquer l'exécution
+  return new Promise(() => {});
+}
+
+/**
+ * Vérifie la réponse et gère les erreurs 401
+ * @param response La réponse HTTP à vérifier
+ * @returns Promise<never> si 401, sinon retourne la réponse
+ */
+async function checkResponse(response: Response): Promise<Response> {
+  if (response.status === 401) {
+    return handleUnauthorized();
+  }
+  return response;
+}
+
+/**
  * Récupère le token d'authentification depuis les cookies
  */
 function getAuthToken(): string | null {
   if (typeof window === 'undefined') return null;
-  return Cookies.get('token') || null;
+  return Cookies.get('token') || localStorage.getItem('authToken') || null;
 }
 
 /**
@@ -60,10 +101,12 @@ function getHeaders(): HeadersInit {
  */
 export async function apiGet<T>(endpoint: string): Promise<T> {
   try {
-    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    const response = await fetch(resolveApiUrl(endpoint), {
       method: 'GET',
       headers: getHeaders(),
     });
+
+    await checkResponse(response);
 
     if (!response.ok) {
       const errorMessage = await getErrorMessage(response);
@@ -90,11 +133,13 @@ export async function apiGet<T>(endpoint: string): Promise<T> {
  */
 export async function apiPost<T>(endpoint: string, data: unknown): Promise<T> {
   try {
-    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    const response = await fetch(resolveApiUrl(endpoint), {
       method: 'POST',
       headers: getHeaders(),
       body: JSON.stringify(data),
     });
+
+    await checkResponse(response);
 
     if (!response.ok) {
       const errorMessage = await getErrorMessage(response);
@@ -120,20 +165,24 @@ export async function apiPost<T>(endpoint: string, data: unknown): Promise<T> {
 export async function apiPatch<T>(endpoint: string, data: unknown): Promise<T> {
   try {
     const jsonBody = JSON.stringify(data);
+    const resolvedUrl = resolveApiUrl(endpoint);
     console.log('🔄 PATCH REQUEST:', {
       endpoint,
+      resolvedUrl,
       data,
       body: jsonBody,
       headers: getHeaders(),
     });
 
-    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    const response = await fetch(resolvedUrl, {
       method: 'PATCH',
       headers: getHeaders(),
       body: jsonBody,
     });
 
     console.log('📥 PATCH RESPONSE STATUS:', response.status, response.statusText);
+
+    await checkResponse(response);
 
     if (!response.ok) {
       const errorMessage = await getErrorMessage(response);
@@ -160,10 +209,12 @@ export async function apiPatch<T>(endpoint: string, data: unknown): Promise<T> {
  */
 export async function apiDelete<T>(endpoint: string): Promise<T> {
   try {
-    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    const response = await fetch(resolveApiUrl(endpoint), {
       method: 'DELETE',
       headers: getHeaders(),
     });
+
+    await checkResponse(response);
 
     if (!response.ok) {
       const errorMessage = await getErrorMessage(response);
@@ -183,4 +234,11 @@ export async function apiDelete<T>(endpoint: string): Promise<T> {
   }
 }
 
-export { API_BASE_URL };
+export const api = {
+  get: apiGet,
+  post: apiPost,
+  patch: apiPatch,
+  delete: apiDelete,
+};
+
+export { API_BASE_URL, checkResponse, handleUnauthorized };

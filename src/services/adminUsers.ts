@@ -16,7 +16,8 @@ export interface AdminUser {
 }
 
 export interface CreateAdminUserPayload {
-  name: string;
+  nom: string;
+  prenom: string;
   email: string;
   password: string;
   role: 'SUPER_ADMIN' | 'OWNER';
@@ -186,6 +187,17 @@ export async function getAdminUserById(id: string): Promise<AdminUser> {
  */
 export async function createAdminUser(payload: CreateAdminUserPayload): Promise<AdminUser> {
   try {
+    // Validation finale avant envoi
+    if (!payload.nom || typeof payload.nom !== 'string') {
+      throw new Error('Le champ "nom" est requis et doit être une chaîne de caractères');
+    }
+    if (!payload.prenom || typeof payload.prenom !== 'string') {
+      throw new Error('Le champ "prenom" est requis et doit être une chaîne de caractères');
+    }
+    
+    console.log('📤 API REQUEST - createAdminUser:', JSON.stringify(payload, null, 2));
+    console.log('✅ VERIFICATION: Payload contient "nom" et "prenom", pas "name"');
+    
     const newUser = await apiPost<any>('/api/admin/users', payload);
     return mapAdminUser(newUser);
   } catch (error) {

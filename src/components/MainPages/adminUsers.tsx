@@ -15,11 +15,25 @@ import {
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import Cookies from "js-cookie";
 import {
   getAdminUsers,
   deleteAdminUser,
   type AdminUser,
 } from "@/services/adminUsers";
+
+// Configuration de l'API avec fallback sécurisé
+const getApiUrl = (): string => {
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL;
+  if (!apiUrl) {
+    console.error('⚠️ NEXT_PUBLIC_API_URL non définie dans .env');
+    return '';
+  }
+  // Nettoyage : supprimer les slashes en trop à la fin
+  return apiUrl.replace(/\/+$/, '');
+};
+
+const API_BASE_URL = getApiUrl();
 
 const roleLabels: Record<string, string> = {
   SUPER_ADMIN: "Super Admin",
@@ -105,13 +119,21 @@ export default function AdminUsersPage() {
     try {
       setLoading(true);
       setError(null);
+
+      // Garde : Vérifier que l'URL API est configurée
+      if (!API_BASE_URL) {
+        setError("Configuration API manquante. Veuillez définir NEXT_PUBLIC_API_URL dans .env");
+        setLoading(false);
+        return;
+      }
+
       const cleanToken = getCleanToken();
 
       if (!cleanToken) {
         throw new Error("Token d'authentification non trouvé");
       }
 
-      const response = await fetch("http://localhost:4000/api/admin/users", {
+      const response = await fetch(`${API_BASE_URL}/api/admin/users`, {
         method: "GET",
         headers: {
           "Content-Type": "application/json",
@@ -131,13 +153,29 @@ export default function AdminUsersPage() {
 
       const data = await response.json();
 
+      // Gestion de différents formats de réponse API
+      let usersArray: any[] = [];
+
+      if (Array.isArray(data)) {
+        // Format direct: []
+        usersArray = data;
+      } else if (data && Array.isArray(data.users)) {
+        // Format paginé: { users: [], total: number }
+        usersArray = data.users;
+      } else if (data && Array.isArray(data.data)) {
+        // Format alternatif: { data: [], total: number }
+        usersArray = data.data;
+      } else {
+        throw new Error("Format de données invalide reçu de l'API. Attendu: [] ou {users: []} ou {data: []}");
+      }
+
       // Validation des données
-      if (!Array.isArray(data)) {
-        throw new Error("Format de données invalide reçu de l'API");
+      if (!Array.isArray(usersArray)) {
+        throw new Error("Impossible d'extraire un tableau d'utilisateurs de la réponse API");
       }
 
       // Nettoyage et validation des données
-      const sanitizedUsers = data.map((user: any) => ({
+      const sanitizedUsers = usersArray.map((user: any) => ({
         id: user._id || user.id,
         name: user.name || "Non renseigné",
         email: user.email || "Non renseigné",
@@ -189,7 +227,7 @@ export default function AdminUsersPage() {
           throw new Error("Token d'authentification non trouvé");
         }
 
-        const response = await fetch(`http://localhost:4000/api/admin/users/${userId}`, {
+        const response = await fetch(`${API_BASE_URL}/api/admin/users/${userId}`, {
           method: "DELETE",
           headers: {
             "Content-Type": "application/json",
@@ -245,7 +283,7 @@ export default function AdminUsersPage() {
 
         for (const userId of selectedUsers) {
           try {
-            const response = await fetch(`http://localhost:4000/api/admin/users/${userId}`, {
+            const response = await fetch(`${API_BASE_URL}/api/admin/users/${userId}`, {
               method: "DELETE",
               headers: {
                 "Content-Type": "application/json",

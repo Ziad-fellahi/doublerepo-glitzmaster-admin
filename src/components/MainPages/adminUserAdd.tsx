@@ -63,14 +63,32 @@ export default function AdminUserAddPage() {
         return;
       }
 
+      // ✅ Validation stricte : nom et prenom doivent être des chaînes non vides
+      const nomTrimmed = formData.nom.trim();
+      const prenomTrimmed = formData.prenom.trim();
+      
+      if (!prenomTrimmed || typeof prenomTrimmed !== 'string') {
+        setError('Le prénom doit être une chaîne de caractères valide');
+        setIsLoading(false);
+        return;
+      }
+      
+      if (!nomTrimmed || typeof nomTrimmed !== 'string') {
+        setError('Le nom doit être une chaîne de caractères valide');
+        setIsLoading(false);
+        return;
+      }
+
       const payload = {
-        name: `${formData.prenom.trim()} ${formData.nom.trim()}`,
+        nom: nomTrimmed,
+        prenom: prenomTrimmed,
         email: formData.email.trim(),
         password: formData.password.trim(),
         role: formData.role,
       };
 
-      console.log('🔄 CREATE USER REQUEST:', payload);
+      console.log('🔄 CREATE USER REQUEST PAYLOAD:', payload);
+      console.log('✅ VALIDATION: Aucun champ "name" présent');
 
       const result = await createAdminUser(payload);
 

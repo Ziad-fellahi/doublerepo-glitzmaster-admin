@@ -3,12 +3,23 @@
 import TitleHeader from "../TitleHeader";
 import { Table } from "../Table";
 import Button from "../Button";
-import { Download, Search, TrendingUp, Clock, AlertCircle, FileText } from "lucide-react";
+import { Download, Search, TrendingUp, Clock, AlertCircle, FileText, Info, Phone, Mail, Check, Building2 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Cookies from 'js-cookie';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+// Configuration de l'API avec fallback sécurisé
+const getApiUrl = (): string => {
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL;
+  if (!apiUrl) {
+    console.error('⚠️ NEXT_PUBLIC_API_URL non définie dans .env');
+    return '';
+  }
+  // Nettoyage : supprimer les slashes en trop à la fin
+  return apiUrl.replace(/\/+$/, '');
+};
+
+const API_BASE_URL = getApiUrl();
 
 interface RawPayment {
   _id: string;
@@ -21,13 +32,25 @@ interface RawPayment {
     _id: string;
     name?: string;
     total_paid_lifetime?: number;
+    ownerId?: OwnerInfo | string; // Le propriétaire peut être peuplé ou juste un ID
   };
+  ownerId?: OwnerInfo | string; // Peut être directement sur le payment aussi
+}
+
+// Interface pour les informations du propriétaire
+interface OwnerInfo {
+  _id: string;
+  prenom: string;
+  nom: string;
+  tel: string;
+  ownedSchools: string[]; // Array d'IDs d'écoles
 }
 
 // Interface pour le résumé des paiements par école
 interface SchoolPaymentSummary {
   schoolId: string;
   schoolName: string;
+  ownerId: OwnerInfo | null;
   totalPaidLifetime: number;
   currentMonthAmount: number;
   lastPaymentStatus: "pending" | "paid" | "overdue";
@@ -44,13 +67,15 @@ export default function PaymentsPage() {
   const [selectedFilter, setSelectedFilter] = useState<string>("all");
   const [isLoading, setIsLoading] = useState(true);
   const [schools, setSchools] = useState<SchoolPaymentSummary[]>([]);
+  const [rawPayments, setRawPayments] = useState<RawPayment[]>([]);
   const [userRole, setUserRole] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [showOwnerInfo, setShowOwnerInfo] = useState<string | null>(null);
 
   // Fonction pour récupérer le token proprement depuis les cookies
   const getCleanToken = () => {
     const token = Cookies.get('token');
-    return token || '';
+    return token ? token.trim() : '';
   };
 
   const normalizeStatus = (status: string | undefined): "pending" | "paid" | "overdue" => {
@@ -90,17 +115,26 @@ export default function PaymentsPage() {
     // Redirection vers login si pas SUPER_ADMIN
     if (role !== "SUPER_ADMIN") {
       console.warn("Accès refusé : Vous devez être SUPER_ADMIN pour accéder à cette page");
-      // Redirection vers la page de login pour authentification
-      router.push("/login");
+      // Redirection immédiate
+      Cookies.remove('token');
+      Cookies.remove('refresh_token');
+      window.location.href = "/login";
       return;
     }
-  }, [router]);
+  }, []);
 
   // Données mock pour le développement (en attendant l'API backend)
   const getMockData = (): SchoolPaymentSummary[] => [
     {
       schoolId: "1",
       schoolName: "Auto-École Permis Plus",
+      ownerId: {
+        _id: "owner1",
+        prenom: "Jean",
+        nom: "Dupont",
+        tel: "0612345678",
+        ownedSchools: ["1", "4"],
+      },
       totalPaidLifetime: 15600,
       currentMonthAmount: 1200,
       lastPaymentStatus: "paid",
@@ -113,6 +147,13 @@ export default function PaymentsPage() {
     {
       schoolId: "2",
       schoolName: "Conduite Rapide Paris",
+      ownerId: {
+        _id: "owner2",
+        prenom: "Marie",
+        nom: "Martin",
+        tel: "0687654321",
+        ownedSchools: ["2"],
+      },
       totalPaidLifetime: 8400,
       currentMonthAmount: 800,
       lastPaymentStatus: "pending",
@@ -125,6 +166,7 @@ export default function PaymentsPage() {
     {
       schoolId: "3",
       schoolName: "École de Conduite Lyon",
+      ownerId: null, // Cas où le propriétaire est inconnu
       totalPaidLifetime: 3200,
       currentMonthAmount: 600,
       lastPaymentStatus: "overdue",
@@ -141,11 +183,21 @@ export default function PaymentsPage() {
     try {
       setIsLoading(true);
       setError(null);
+
+      // Garde : Vérifier que l'URL API est configurée
+      if (!API_BASE_URL) {
+        setError("Configuration API manquante. Veuillez définir NEXT_PUBLIC_API_URL dans .env");
+        setIsLoading(false);
+        return;
+      }
+
       const cleanToken = getCleanToken();
 
       if (!cleanToken) {
-        setError("Token d'authentification non trouvé. Veuillez vous reconnecter.");
-        setTimeout(() => router.push("/login"), 2000);
+        // Pas de token : redirection immédiate vers login
+        Cookies.remove('token');
+        Cookies.remove('refresh_token');
+        window.location.href = "/login";
         return;
       }
 
@@ -157,8 +209,19 @@ export default function PaymentsPage() {
         },
       });
 
+      // Intercepteur 401 : Session expirée - Redirection immédiate
+      if (response.status === 401) {
+        Cookies.remove('token');
+        Cookies.remove('refresh_token');
+        localStorage.removeItem('user_prenom');
+        localStorage.removeItem('user_nom');
+        window.location.href = "/login";
+        return new Promise(() => {}); // Stoppe l'exécution
+      }
+
       if (!response.ok) {
         setError(`Erreur serveur ${response.status}`);
+        setRawPayments([]);
         setSchools([]);
         return;
       }
@@ -185,6 +248,17 @@ export default function PaymentsPage() {
           typeof schoolRef === "object" && schoolRef?.name
             ? schoolRef.name
             : schoolId;
+        
+        // Extraire les infos du propriétaire si disponibles
+        let ownerInfo: OwnerInfo | null = null;
+        if (typeof schoolRef === "object" && schoolRef?.ownerId) {
+          if (typeof schoolRef.ownerId === "object") {
+            ownerInfo = schoolRef.ownerId;
+          }
+        } else if (payment.ownerId && typeof payment.ownerId === "object") {
+          ownerInfo = payment.ownerId;
+        }
+
         const amount = Number(payment.amount || 0);
         const status = normalizeStatus(payment.status);
         const paidDate = payment.paidDate || null;
@@ -199,6 +273,7 @@ export default function PaymentsPage() {
           groups.set(schoolId, {
             schoolId,
             schoolName,
+            ownerId: ownerInfo, // Utiliser les infos extraites
             totalPaidLifetime: 0,
             currentMonthAmount: 0,
             lastPaymentStatus: "pending",
@@ -212,9 +287,8 @@ export default function PaymentsPage() {
 
         const summary = groups.get(schoolId)!;
 
-        if (typeof schoolRef === "object" && typeof schoolRef?.total_paid_lifetime === "number") {
-          summary.totalPaidLifetime = schoolRef.total_paid_lifetime;
-        } else if (status === "paid") {
+        // Toujours calculer le total à partir des paiements "paid"
+        if (status === "paid") {
           summary.totalPaidLifetime += amount;
         }
 
@@ -235,14 +309,16 @@ export default function PaymentsPage() {
         }
       });
 
+      setRawPayments(rawPayments);
       setSchools(Array.from(groups.values()));
     } catch (error) {
       const errorMsg = error instanceof Error ? error.message : "Erreur lors du chargement";
       if (errorMsg.includes("Failed to fetch")) {
-        setError("Backend indisponible sur http://localhost:4000. Démarre le serveur backend puis réessaie.");
+        setError("Backend indisponible. Vérifiez que le serveur est démarré et que NEXT_PUBLIC_API_URL est correctement configurée.");
       } else {
         setError("Impossible de charger les paiements.");
       }
+      setRawPayments([]);
       setSchools([]);
     } finally {
       setIsLoading(false);
@@ -258,12 +334,49 @@ export default function PaymentsPage() {
     router.push(`/payment-history/${schoolId}`);
   };
 
-  // --- CALCULS DU DASHBOARD (basé sur les écoles) ---
+  // --- CALCULS DU DASHBOARD (basé sur les paiements bruts) ---
+  const totalSchoolsCount = new Set(
+    rawPayments
+      .map(p => {
+        const schoolId = typeof p.schoolId === 'string' ? p.schoolId : p.schoolId?._id;
+        return schoolId;
+      })
+      .filter(Boolean)
+  ).size;
+
   const stats = {
-    totalPaid: schools.filter(s => s.lastPaymentStatus === "paid").reduce((sum, s) => sum + s.currentMonthAmount, 0),
-    totalPending: schools.filter(s => s.lastPaymentStatus === "pending").reduce((sum, s) => sum + s.currentMonthAmount, 0),
-    overdueCount: schools.filter(s => s.lastPaymentStatus === "overdue").length
+    totalPaid: rawPayments
+      .filter(p => {
+        const status = normalizeStatus(p.status);
+        return status === "paid";
+      })
+      .reduce((sum, p) => {
+        const amount = Number(p.amount) || 0;
+        return sum + amount;
+      }, 0),
+    totalPending: rawPayments
+      .filter(p => {
+        const status = normalizeStatus(p.status);
+        return status === "pending";
+      })
+      .reduce((sum, p) => {
+        const amount = Number(p.amount) || 0;
+        return sum + amount;
+      }, 0),
+    overdueCount: rawPayments.filter(p => normalizeStatus(p.status) === "overdue").length
   };
+
+  // Debug: Log pour vérifier les données
+  useEffect(() => {
+    if (rawPayments.length > 0) {
+      const paidPayments = rawPayments.filter(p => normalizeStatus(p.status) === "paid");
+      const totalPaid = paidPayments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+      console.log("📊 Paiements chargés:", rawPayments.length);
+      console.log("💰 Paiements payés:", paidPayments.length);
+      console.log("💰 Total payé calculé:", totalPaid);
+      console.log("🔍 Exemple de paiement:", rawPayments[0]);
+    }
+  }, [rawPayments.length]);
 
   const statusLabels: Record<string, string> = {
     paid: "Payé",
@@ -296,16 +409,34 @@ export default function PaymentsPage() {
 
   // Badge de statut (non modifiable dans la vue principale)
   const getStatusBadge = (status: string | undefined) => {
-    const styles = getStatusStyles(status);
     const labels: Record<string, string> = {
       paid: "Payé",
       pending: "En attente",
       overdue: "En retard",
     };
     
+    const normalizedStatus = status?.toLowerCase();
+    
+    if (normalizedStatus === "paid" || normalizedStatus === "payé") {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-full bg-green-50 text-green-700 border border-green-200">
+          <Check size={14} />
+          Payé
+        </span>
+      );
+    } else if (normalizedStatus === "pending" || normalizedStatus === "en attente") {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-full bg-orange-50 text-orange-700 border border-orange-200">
+          <Clock size={14} />
+          En attente
+        </span>
+      );
+    }
+    
     return (
-      <span className={`px-3 py-1.5 text-xs font-bold uppercase rounded-lg border-2 ${styles}`}>
-        {labels[status || ""] || status || "Non défini"}
+      <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-full bg-red-50 text-red-700 border border-red-200">
+        <AlertCircle size={14} />
+        {labels[status || ""] || status || "En retard"}
       </span>
     );
   };
@@ -354,26 +485,41 @@ export default function PaymentsPage() {
         )}
 
         {/* --- INFOS DU DASHBOARD (CARTES) --- */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="p-4 bg-blue-50 border border-blue-100 rounded-xl flex items-center gap-4">
+            <div className="p-2 bg-white rounded-lg text-blue-600 shadow-sm"><Building2 size={20}/></div>
+            <div>
+              <p className="text-xs text-blue-700 font-bold uppercase">Total Auto-écoles</p>
+              <p className="text-xl font-black text-blue-900">
+                {isLoading ? "..." : totalSchoolsCount || 0}
+              </p>
+            </div>
+          </div>
           <div className="p-4 bg-green-50 border border-green-100 rounded-xl flex items-center gap-4">
             <div className="p-2 bg-white rounded-lg text-green-600 shadow-sm"><TrendingUp size={20}/></div>
             <div>
               <p className="text-xs text-green-700 font-bold uppercase">Encaissé</p>
-              <p className="text-xl font-black text-green-900">{stats.totalPaid} €</p>
+              <p className="text-xl font-black text-green-900">
+                {isLoading ? "..." : `${Math.round(stats.totalPaid || 0)} €`}
+              </p>
             </div>
           </div>
           <div className="p-4 bg-yellow-50 border border-yellow-100 rounded-xl flex items-center gap-4">
             <div className="p-2 bg-white rounded-lg text-yellow-600 shadow-sm"><Clock size={20}/></div>
             <div>
               <p className="text-xs text-yellow-700 font-bold uppercase">En attente</p>
-              <p className="text-xl font-black text-yellow-900">{stats.totalPending} €</p>
+              <p className="text-xl font-black text-yellow-900">
+                {isLoading ? "..." : `${Math.round(stats.totalPending || 0)} €`}
+              </p>
             </div>
           </div>
           <div className="p-4 bg-red-50 border border-red-100 rounded-xl flex items-center gap-4">
             <div className="p-2 bg-white rounded-lg text-red-600 shadow-sm"><AlertCircle size={20}/></div>
             <div>
               <p className="text-xs text-red-700 font-bold uppercase">En retard</p>
-              <p className="text-xl font-black text-red-900">{stats.overdueCount}</p>
+              <p className="text-xl font-black text-red-900">
+                {isLoading ? "..." : stats.overdueCount || 0}
+              </p>
             </div>
           </div>
         </div>
@@ -430,7 +576,78 @@ export default function PaymentsPage() {
             <Table.Body>
               {filteredSchools.map((school) => (
                 <Table.Row key={school.schoolId}>
-                  <Table.Cell className="font-bold">{school.schoolName}</Table.Cell>
+                  <Table.Cell>
+                    <div className="flex items-center gap-2">
+                      <div className="flex flex-col gap-0.5">
+                        <span className="font-semibold text-gray-900">{school.schoolName}</span>
+                        <span className="text-xs text-gray-500">
+                          {school.ownerId 
+                            ? `${school.ownerId.nom} ${school.ownerId.prenom}`
+                            : "Propriétaire inconnu"
+                          }
+                        </span>
+                      </div>
+                      {school.ownerId && (
+                        <div className="relative">
+                          <button
+                            onClick={() => setShowOwnerInfo(showOwnerInfo === school.schoolId ? null : school.schoolId)}
+                            className="p-1 hover:bg-indigo-50 rounded-full transition-colors group"
+                            title="Informations du propriétaire"
+                          >
+                            <Info size={16} className="text-indigo-500 group-hover:text-indigo-700" />
+                          </button>
+                          {showOwnerInfo === school.schoolId && school.ownerId && (
+                            <>
+                              {/* Overlay pour fermer au clic extérieur */}
+                              <div 
+                                className="fixed inset-0 z-40" 
+                                onClick={() => setShowOwnerInfo(null)}
+                              />
+                              {/* Tooltip/Card */}
+                              <div className="absolute left-0 top-8 z-50 w-72 bg-white rounded-lg shadow-2xl border border-gray-200 p-4 space-y-3">
+                                <div className="flex items-start justify-between">
+                                  <div>
+                                    <p className="font-bold text-gray-900">
+                                      {school.ownerId.prenom} {school.ownerId.nom}
+                                    </p>
+                                    <p className="text-xs text-gray-500">Propriétaire</p>
+                                  </div>
+                                  <button
+                                    onClick={() => setShowOwnerInfo(null)}
+                                    className="text-gray-400 hover:text-gray-600 transition"
+                                  >
+                                    ✕
+                                  </button>
+                                </div>
+                                <div className="space-y-2 text-sm">
+                                  <div className="flex items-center gap-2 text-gray-700">
+                                    <Phone size={14} className="text-indigo-500" />
+                                    <span>Tel: {school.ownerId.tel || 'N/A'}</span>
+                                  </div>
+                                  <div className="flex items-center gap-2 text-gray-700">
+                                    <Mail size={14} className="text-indigo-500" />
+                                    <span>Email: {(school.ownerId as any)?.email || 'N/A'}</span>
+                                  </div>
+                                  <div className="flex items-center gap-2 text-gray-700">
+                                    <span className="text-xs font-medium">📚 Auto-Écoles possédées:</span>
+                                    <span className="font-bold text-indigo-600">
+                                      {school.ownerId.ownedSchools.length}
+                                    </span>
+                                  </div>
+                                </div>
+                                <a
+                                  href={`tel:${school.ownerId.tel}`}
+                                  className="block w-full text-center bg-indigo-600 hover:bg-indigo-700 text-white py-2 px-4 rounded-lg text-sm font-medium transition-colors"
+                                >
+                                  📞 Contacter
+                                </a>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </Table.Cell>
                   <Table.Cell className="font-medium">{school.currentMonthAmount} €</Table.Cell>
                   <Table.Cell className="font-black text-indigo-700 bg-indigo-50/30 italic">
                     {school.totalPaidLifetime} €
@@ -438,11 +655,27 @@ export default function PaymentsPage() {
                   <Table.Cell>
                     {getStatusBadge(school.lastPaymentStatus)}
                   </Table.Cell>
-                  <Table.Cell className="text-sm text-gray-600">
-                    <div className="flex flex-col gap-1">
-                      <span>✅ Payés : {school.paidCount}</span>
-                      <span>⏳ En attente : {school.pendingCount}</span>
-                      <span>⚠️ En retard : {school.overdueCount}</span>
+                  <Table.Cell>
+                    <div className="flex flex-col gap-1.5">
+                      {school.paidCount > 0 && (
+                        <span className="inline-flex items-center w-fit gap-1.5 px-2.5 py-1 text-xs font-bold rounded-full bg-green-50 text-green-700 border border-green-200">
+                          <Check size={12} />
+                          Payés : {school.paidCount}
+                        </span>
+                      )}
+                      {school.pendingCount > 0 && (
+                        <span className="inline-flex items-center w-fit gap-1.5 px-2.5 py-1 text-xs font-bold rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                          <Clock size={12} />
+                          En attente : {school.pendingCount}
+                        </span>
+                      )}
+                      {school.overdueCount > 0 && (
+                        <span className="inline-flex items-center w-fit gap-1.5 px-2.5 py-1 text-xs font-bold rounded-full bg-red-50 text-red-700 border border-red-200">
+                          <AlertCircle size={12} />
+                          En retard : {school.overdueCount}
+                        </span>
+                      )}
+                      
                     </div>
                   </Table.Cell>
                   <Table.Cell>

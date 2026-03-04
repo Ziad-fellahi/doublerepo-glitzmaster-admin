@@ -17,6 +17,7 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Image from "next/image";
+import { api } from "@/services/api";
 
 import {
   Sidebar,
@@ -31,6 +32,18 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 
+// Configuration de l'API avec fallback sécurisé
+const getApiUrl = (): string => {
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL;
+  if (!apiUrl) {
+    console.error('⚠️ NEXT_PUBLIC_API_URL non définie dans .env');
+    return '';
+  }
+  return apiUrl.replace(/\/+$/, '');
+};
+
+const API_BASE_URL = getApiUrl();
+
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   isSuperAdmin?: boolean;
 }
@@ -40,9 +53,43 @@ export function AppSidebar({ isSuperAdmin = true, ...props }: AppSidebarProps) {
   
   // Utilisons un état simple pour éviter l'erreur de rendu serveur
   const [mounted, setMounted] = useState(false);
+  const [pendingCount, setPendingCount] = useState(0);
+
+  // Fonction pour récupérer le nombre de messages en attente
+  const fetchPendingCount = async () => {
+    try {
+      const result = await api.get<any>("/api/contact/count/pending");
+      
+      // Gère différents formats de réponse
+      const count = typeof result === "number" 
+        ? result 
+        : result?.data || result?.count || 0;
+      
+      setPendingCount(Math.max(0, count));
+      console.log("📧 Nombre de messages en attente:", count);
+    } catch (err) {
+      console.error("Erreur lors de la récupération des messages en attente:", err);
+      setPendingCount(0);
+    }
+  };
 
   useEffect(() => {
     setMounted(true);
+    // Récupère le nombre initial de messages en attente
+    fetchPendingCount();
+
+    // Écoute les mises à jour de statut des contacts
+    const handleContactUpdate = () => {
+      console.log("🔔 Événement contactUpdated reçu - Rafraîchissement du badge");
+      fetchPendingCount();
+    };
+
+    window.addEventListener("contactUpdated", handleContactUpdate);
+
+    // Cleanup
+    return () => {
+      window.removeEventListener("contactUpdated", handleContactUpdate);
+    };
   }, []);
 
   const menuItems = [
@@ -69,8 +116,8 @@ export function AppSidebar({ isSuperAdmin = true, ...props }: AppSidebarProps) {
     const token = getCookie('token');
 
     try {
-      if (token) {
-        await fetch("http://localhost:4000/api/auth/logout", {
+      if (token && API_BASE_URL) {
+        await fetch(`${API_BASE_URL}/api/auth/logout`, {
           method: "POST",
           headers: { "Authorization": `Bearer ${token}` },
         });
@@ -145,9 +192,16 @@ export function AppSidebar({ isSuperAdmin = true, ...props }: AppSidebarProps) {
                     isActive={pathname === item.href}
                     tooltip={item.label}
                   >
-                    <Link href={item.href}>
-                      <item.icon className="size-4" />
-                      <span>{item.label}</span>
+                    <Link href={item.href} className="flex items-center justify-between w-full">
+                      <div className="flex items-center gap-2">
+                        <item.icon className="size-4" />
+                        <span>{item.label}</span>
+                      </div>
+                      {item.id === "serviceClient" && pendingCount > 0 && (
+                        <span className="ml-auto bg-red-600 text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-full min-w-[18px] text-center">
+                          {pendingCount}
+                        </span>
+                      )}
                     </Link>
                   </SidebarMenuButton>
                 </SidebarMenuItem>

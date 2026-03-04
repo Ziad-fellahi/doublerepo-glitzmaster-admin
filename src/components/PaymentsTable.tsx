@@ -2,6 +2,20 @@
 
 import { useState, useEffect } from "react";
 import { CheckCircle, Clock, AlertCircle } from "lucide-react";
+import { handleUnauthorized } from "@/services/api";
+
+// Configuration de l'API avec fallback sécurisé
+const getApiUrl = (): string => {
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL;
+  if (!apiUrl) {
+    console.error('⚠️ NEXT_PUBLIC_API_URL non définie dans .env');
+    return '';
+  }
+  // Nettoyage : supprimer les slashes en trop à la fin
+  return apiUrl.replace(/\/+$/, '');
+};
+
+const API_BASE_URL = getApiUrl();
 
 // Interface pour les données de paiement
 interface Payment {
@@ -28,6 +42,13 @@ export default function PaymentsTable() {
       setIsLoading(true);
       setError(null);
 
+      // Garde : Vérifier que l'URL API est configurée
+      if (!API_BASE_URL) {
+        setError("Configuration API manquante. Veuillez définir NEXT_PUBLIC_API_URL dans .env");
+        setIsLoading(false);
+        return;
+      }
+
       // Récupération du token depuis le localStorage
       const token = localStorage.getItem("authToken");
       
@@ -35,13 +56,18 @@ export default function PaymentsTable() {
         throw new Error("Token d'authentification non trouvé");
       }
 
-      const response = await fetch("http://localhost:4000/api/payments/all", {
+      const response = await fetch(`${API_BASE_URL}/api/payments/all`, {
         method: "GET",
         headers: {
           "Content-Type": "application/json",
           "Authorization": `Bearer ${token}`,
         },
       });
+
+      // Intercepteur 401 : Session expirée - Redirection immédiate
+      if (response.status === 401) {
+        return await handleUnauthorized();
+      }
 
       if (!response.ok) {
         throw new Error(`Erreur HTTP: ${response.status}`);
@@ -62,13 +88,19 @@ export default function PaymentsTable() {
     try {
       setUpdatingPaymentId(paymentId);
 
+      // Garde : Vérifier que l'URL API est configurée
+      if (!API_BASE_URL) {
+        alert("Configuration API manquante");
+        return;
+      }
+
       const token = localStorage.getItem("authToken");
       
       if (!token) {
         throw new Error("Token d'authentification non trouvé");
       }
 
-      const response = await fetch(`http://localhost:4000/api/payments/${paymentId}/pay`, {
+      const response = await fetch(`${API_BASE_URL}/api/payments/${paymentId}/pay`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",

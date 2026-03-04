@@ -8,7 +8,18 @@ import { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import Cookies from 'js-cookie';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+// Configuration de l'API avec fallback sécurisé
+const getApiUrl = (): string => {
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL;
+  if (!apiUrl) {
+    console.error('⚠️ NEXT_PUBLIC_API_URL non définie dans .env');
+    return '';
+  }
+  // Nettoyage : supprimer les slashes en trop à la fin
+  return apiUrl.replace(/\/+$/, '');
+};
+
+const API_BASE_URL = getApiUrl();
 
 interface RawPayment {
   _id: string;
@@ -221,7 +232,7 @@ export default function SchoolPaymentDetailsPage() {
         return;
       }
 
-      const response = await fetch(`http://localhost:4000/api/payments/${paymentId}/status`, {
+      const response = await fetch(`${API_BASE_URL}/api/payments/${paymentId}/status`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
@@ -256,7 +267,7 @@ export default function SchoolPaymentDetailsPage() {
         return;
       }
 
-      const response = await fetch(`http://localhost:4000/api/payments/${paymentId}/pdf`, {
+      const response = await fetch(`${API_BASE_URL}/api/payments/${paymentId}/pdf`, {
         method: "GET",
         headers: {
           "Authorization": `Bearer ${cleanToken}`,

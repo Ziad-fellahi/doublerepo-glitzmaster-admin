@@ -1,136 +1,305 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
 import TitleHeader from "../TitleHeader";
 import Button from "../Button";
-import { Phone, Mail } from "lucide-react";
-import Image from "next/image";
+import { api, handleUnauthorized } from "@/services/api";
+import Cookies from "js-cookie";
 
-enum ContactStatus {
-  New = "NEW",
-  NoResponse = "NO_RESPONSE",
-  InProcess = "IN_PROCESS",
-  Completed = "COMPLETED",
+interface ContactApiItem {
+  _id: string;
+  createdAt?: string;
+  date?: string;
+  name?: string;
+  fullName?: string;
+  schoolName?: string;
+  school?: string;
+  email?: string;
+  mail?: string;
+  tel?: string;
+  phone?: string;
+  telephone?: string;
+  sujet?: string;
+  message?: string;
+  status?: string;
+  schoolId?: string | { _id?: string; name?: string };
 }
 
-const getStatusColor = (status: string) => {
-  switch (status) {
-    case "NEW":
-      return "bg-blue-100 text-blue-800 ";
-    case ContactStatus.NoResponse:
-      return "bg-red-100 text-red-800 ";
-    case ContactStatus.Completed:
-      return "bg-green-100 text-green-800 ";
-    default:
-      return "bg-gray-100 text-gray-800 ";
-  }
+interface ContactRow {
+  id: string;
+  date: string;
+  sender: string;
+  email: string;
+  phone: string;
+  sujet: string;
+  message: string;
+  status: "pending" | "resolved";
+}
+
+const normalizeStatus = (value?: string): ContactRow["status"] => {
+  const normalized = (value || "").toLowerCase();
+  if (normalized === "resolved" || normalized === "résolu") return "resolved";
+  return "pending";
 };
 
-const getStatusLabel = (status: string) => {
-  switch (status) {
-    case ContactStatus.New:
-      return "Nouveau";
-    case ContactStatus.NoResponse:
-      return "Sans réponse";
-    case ContactStatus.InProcess:
-      return "En cours";
-    case ContactStatus.Completed:
-      return "Résolu";
-    default:
-      return status;
-  }
-};
-
-const getIssueLabel = (issue: string) => {
-  switch (issue) {
-    case "APP_ISSUE":
-      return "Problème d'application";
-    case "PAYMENT_ISSUE":
-      return "Problème de paiement";
-    case "ACCOUNT_ISSUE":
-      return "Problème de compte";
-    default:
-      return issue;
-  }
+const formatDate = (value?: string): string => {
+  if (!value) return "-";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "-";
+  return date.toLocaleDateString("fr-FR");
 };
 
 export default function ServiceClientsPage() {
+  const [contacts, setContacts] = useState<ContactRow[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [updatingContactId, setUpdatingContactId] = useState<string | null>(null);
+  const [animatingContactIds, setAnimatingContactIds] = useState<Set<string>>(new Set());
+  const [hoveredContactId, setHoveredContactId] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<"pending" | "resolved">("pending");
+
+  const getToken = () => {
+    const cookieToken = Cookies.get("token")?.trim();
+    return cookieToken || localStorage.getItem("authToken")?.trim() || "";
+  };
+
+  const fetchContacts = async () => {
+    try {
+      setIsLoading(true);
+      setError(null);
+
+      const token = getToken();
+      if (!token) {
+        await handleUnauthorized();
+        return;
+      }
+
+      const result = await api.get<any>("/api/contact");
+      const payload: any = result;
+      const source: ContactApiItem[] = Array.isArray(payload)
+        ? payload
+        : Array.isArray(payload?.data)
+        ? payload.data
+        : [];
+
+      const mappedContacts: ContactRow[] = source.map((contact) => ({
+        id: contact._id,
+        date: formatDate(contact.createdAt || contact.date),
+        sender:
+          contact.schoolName ||
+          contact.school ||
+          contact.fullName ||
+          contact.name ||
+          (typeof contact.schoolId === "object" ? contact.schoolId?.name : contact.schoolId) ||
+          "-",
+        email: contact.email || contact.mail || "-",
+        phone: contact.tel || contact.phone || contact.telephone || "-",
+        sujet: contact.sujet || "-",
+        message: contact.message || "-",
+        status: normalizeStatus(contact.status),
+      }));
+
+      setContacts(mappedContacts);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Erreur lors du chargement des messages";
+      setError(message);
+      setContacts([]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const toggleStatus = async (id: string, currentStatus: "pending" | "resolved") => {
+    try {
+      // Ajoute le contact aux animating pour déclencher l'animation
+      setAnimatingContactIds((prev) => new Set([...prev, id]));
+      setUpdatingContactId(id);
+
+      const token = getToken();
+      if (!token) {
+        await handleUnauthorized();
+        return;
+      }
+
+      const newStatus = currentStatus === "pending" ? "resolved" : "pending";
+      const patchUrl = `/api/contact/${id}/status`;
+      
+      console.log("🔄 URL de PATCH construite:", patchUrl);
+      console.log("🔄 Passage du statut de", currentStatus, "à", newStatus);
+      
+      // Appel API
+      await api.patch(patchUrl, { status: newStatus });
+
+      console.log("✅ PATCH réussi - Mise à jour de l'état local");
+
+      // Met à jour l'état local (le contact sera filtré et disparaîtra de la liste)
+      setContacts((previous) =>
+        previous.map((contact) =>
+          contact.id === id ? { ...contact, status: newStatus } : contact
+        )
+      );
+
+      // Attendre la fin de l'animation (300ms) avant de retirer du set animating
+      // pour que le contact disparaisse de la section actuelle
+      setTimeout(() => {
+        setAnimatingContactIds((prev) => {
+          const newSet = new Set(prev);
+          newSet.delete(id);
+          return newSet;
+        });
+      }, 300);
+
+      // Dispatch des événements custom pour notifier la sidebar
+      window.dispatchEvent(
+        new CustomEvent("contactStatusChanged", {
+          detail: { id, status: newStatus },
+        })
+      );
+      // Événement pour mettre à jour le badge du nombre de messages en attente
+      window.dispatchEvent(new Event("contactUpdated"));
+      console.log("📢 Événement 'contactUpdated' dispatché");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Erreur lors de la mise à jour du message";
+      setError(message);
+      // Retire du set animating en cas d'erreur
+      setAnimatingContactIds((prev) => {
+        const newSet = new Set(prev);
+        newSet.delete(id);
+        return newSet;
+      });
+    } finally {
+      setUpdatingContactId(null);
+    }
+  };
+
+  useEffect(() => {
+    fetchContacts();
+  }, []);
+
+  const filteredContacts = useMemo(
+    () => contacts.filter((contact) => contact.status === statusFilter),
+    [contacts, statusFilter]
+  );
+
+  const hasContacts = useMemo(() => filteredContacts.length > 0, [filteredContacts]);
+
+  // Log pour debug : afficher le statut des contacts
+  useEffect(() => {
+    console.log("📊 État des contacts:", {
+      total: contacts.length,
+      pending: contacts.filter((c) => c.status === "pending").length,
+      resolved: contacts.filter((c) => c.status === "resolved").length,
+      filtered: filteredContacts.length,
+      animating: Array.from(animatingContactIds),
+    });
+  }, [contacts, animatingContactIds, filteredContacts]);
+
   return (
-    <section className="bg-white rounded-lg p-4 space-y-2">
+    <section className="bg-white rounded-lg p-4 lg:p-6 space-y-6">
       <TitleHeader
-        title="Liste des service clients"
-        subtitle="Gérez vos service clients avec notre plateforme"
+        title="Service Clients"
+        subtitle="Gérez les messages reçus depuis le formulaire de contact"
       />
-      {[...Array(10)].map((_, index) => (
-        <div
-          key={index}
-          className="bg-white  rounded-lg border border-gray-200 d p-4 "
+
+      <div className="flex gap-2">
+        <Button
+          size="sm"
+          variant={statusFilter === "pending" ? "primary" : "secondary"}
+          onClick={() => setStatusFilter("pending")}
         >
-          <div className="flex flex-col gap-2">
-            {/* Header with status and date */}
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <div className="flex items-center gap-2">
-                <span
-                  className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusColor(
-                    "NEW"
-                  )} whitespace-nowrap`}
-                >
-                  {getStatusLabel("NEW")}
-                </span>
-                <span className="px-3 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-600  whitespace-nowrap">
-                  {getIssueLabel("APP_ISSUE")}
-                </span>
-              </div>
-              <div className="text-xs text-gray-500 ">2025-01-01</div>
-            </div>
+          En attente
+        </Button>
+        <Button
+          size="sm"
+          variant={statusFilter === "resolved" ? "primary" : "secondary"}
+          onClick={() => setStatusFilter("resolved")}
+        >
+          Résolus
+        </Button>
+      </div>
 
-            {/* User info */}
-            <div className="flex items-center gap-2 cursor-pointer hover:bg-gray-100  rounded-md p-2 w-fit">
-              <div className="w-8 h-8 bg-blue-100  rounded-md flex items-center justify-center">
-                <Image
-                  width={32}
-                  height={32}
-                  src={`/placeHolders/school.svg`}
-                  alt="avatar"
-                  className="w-full h-full rounded-md"
-                />
-              </div>
-              <div className="flex flex-col">
-                <span className="text-sm font-medium text-gray-900  capitalize">
-                  Géne Gautier
-                </span>
-                <span className="text-xs text-gray-500 ">
-                  gauthier@gmail.com
-                </span>
-              </div>
-            </div>
-
-            {true && (
-              <div className="bg-gray-50  rounded-md p-2">
-                <h3 className="text-sm font-medium text-orange-500 dark:text-orange-400 ">
-                  Note : Résolu le 2025-01-01
-                </h3>
-              </div>
-            )}
-
-            {/* Actions */}
-            <div className="flex items-center justify-end gap-2 pt-2 flex-wrap ">
-              {/* appele eleve if tele */}
-
-              <Button icon={<Phone size={16} />} variant="secondary" size="sm">
-                Appeler
-              </Button>
-
-              <Button
-                icon={<Mail size={16} />}
-                variant="secondary"
-                size="sm"
-                type="button"
-                link={`mailto:gauthier@gmail.com?subject=Réponse à votre demande de support&body=Bonjour, je vous réponds à votre demande de support.`}
-              >
-                Répondre par email
-              </Button>
-            </div>
-          </div>
+      {error && (
+        <div className="p-3 rounded-md border border-red-200 bg-red-50 text-sm text-red-700">
+          {error}
         </div>
-      ))}
+      )}
+
+      {isLoading ? (
+        <div className="text-sm text-gray-500 py-6">Chargement des messages...</div>
+      ) : !hasContacts ? (
+        <div className="text-sm text-gray-500 py-6">Aucun message trouvé pour ce filtre.</div>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full table-fixed text-xs font-medium">
+            <thead className="border-b border-gray-200 bg-gray-50 sticky top-0">
+              <tr>
+                <th className="w-20 text-left px-2 py-2.5 text-gray-700">Date</th>
+                <th className="w-32 text-left px-2 py-2.5 text-gray-700">Contact</th>
+                <th className="text-left px-2 py-2.5 text-gray-700">Sujet & Message</th>
+                <th className="w-24 text-center px-2 py-2.5 text-gray-700">Statut</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-200">
+              {filteredContacts.map((contact) => (
+                <tr
+                  key={contact.id}
+                  className={`hover:bg-gray-50 transition-all duration-300 ease-in-out align-top ${
+                    animatingContactIds.has(contact.id)
+                      ? "opacity-0 -translate-y-2"
+                      : "opacity-100 translate-y-0"
+                  }`}
+                >
+                  <td className="w-20 px-2 py-2.5 text-gray-600">{contact.date}</td>
+                  <td className="w-32 px-2 py-2.5 text-gray-600 align-top">
+                    <div className="space-y-0.5">
+                      <div className="truncate" title={contact.email}>
+                        {contact.email}
+                      </div>
+                      <div className="truncate" title={contact.phone}>
+                        {contact.phone}
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-2 py-2.5 text-gray-700 align-top">
+                    <div className="space-y-1">
+                      <div className="font-semibold text-gray-900">{contact.sujet}</div>
+                      <div className="whitespace-pre-wrap break-words text-gray-600 leading-snug">
+                        {contact.message}
+                      </div>
+                    </div>
+                  </td>
+                  <td className="w-24 px-2 py-2.5 text-center align-top">
+                    <button
+                      type="button"
+                      onClick={() => toggleStatus(contact.id, contact.status)}
+                      disabled={updatingContactId === contact.id}
+                      onMouseEnter={() => setHoveredContactId(contact.id)}
+                      onMouseLeave={() => setHoveredContactId(null)}
+                      className={`appearance-none border-0 p-0 cursor-pointer text-xs font-medium transition-all duration-300 ease-in-out px-2 py-1 rounded-full ${
+                        contact.status === "pending"
+                          ? hoveredContactId === contact.id
+                            ? "bg-green-600 text-white"
+                            : "text-amber-600"
+                          : hoveredContactId === contact.id
+                            ? "bg-orange-600 text-white"
+                            : "text-green-700"
+                      } disabled:opacity-50 disabled:cursor-not-allowed`}
+                    >
+                      {contact.status === "pending"
+                        ? hoveredContactId === contact.id
+                          ? "Résoudre ?"
+                          : "En attente"
+                        : hoveredContactId === contact.id
+                          ? "Réouvrir ?"
+                          : "Résolu"}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
   );
 }
