@@ -80,14 +80,17 @@ export default function AdminUserAddPage() {
       }
 
       const payload = {
-        nom: nomTrimmed,
-        prenom: prenomTrimmed,
+        prenom: formData.prenom.trim(),
+        nom: formData.nom.trim(),
         email: formData.email.trim(),
         password: formData.password.trim(),
         role: formData.role,
       };
 
-      console.log('🔄 CREATE USER REQUEST PAYLOAD:', payload);
+      console.log('🔄 Structure du payload AVANT envoi PAYLOAD:', JSON.stringify(payload, null, 2));
+      console.log('🔴 Vérification: has field "name"?', 'name' in payload);
+      console.log('🟢 Vérification: has field "nom"?', 'nom' in payload);
+      console.log('🟢 Vérification: has field "prenom"?', 'prenom' in payload);
       console.log('✅ VALIDATION: Aucun champ "name" présent');
 
       const result = await createAdminUser(payload);

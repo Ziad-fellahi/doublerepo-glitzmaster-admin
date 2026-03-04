@@ -12,6 +12,7 @@ import {
   Search,
   Download,
   X,
+  Settings,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -57,6 +58,23 @@ const statusColors: Record<string, string> = {
   suspended: "bg-red-100 text-red-800",
 };
 
+// Function to format ISO date to YYYY-MM-DD HH:mm:ss
+const formatDate = (dateString: string | undefined): string => {
+  if (!dateString) return "";
+  try {
+    const date = new Date(dateString);
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    const hours = String(date.getHours()).padStart(2, "0");
+    const minutes = String(date.getMinutes()).padStart(2, "0");
+    const seconds = String(date.getSeconds()).padStart(2, "0");
+    return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
+  } catch {
+    return dateString;
+  }
+};
+
 export default function AdminUsersPage() {
   const router = useRouter();
   const [users, setUsers] = useState<AdminUser[]>([]);
@@ -65,44 +83,9 @@ export default function AdminUsersPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedUsers, setSelectedUsers] = useState<string[]>([]);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
-  const [userRole, setUserRole] = useState<string | null>(null);
-  const [isDeleting, setIsDeleting] = useState<string | null>(null);
-  const [isDeletingMultiple, setIsDeletingMultiple] = useState(false);
+  const [openMenuUserId, setOpenMenuUserId] = useState<string | null>(null);
 
-  // Fonction pour récupérer le token proprement
-  const getCleanToken = () => {
-    const rawToken = Cookies.get('token');
-    let cleanToken = "";
-
-    if (rawToken) {
-      try {
-        const tokenArray = JSON.parse(rawToken);
-        cleanToken = Array.isArray(tokenArray) ? tokenArray.join('.') : rawToken;
-      } catch (e) {
-        cleanToken = rawToken;
-      }
-    }
-    return cleanToken;
-  };
-
-  // Fonction pour décoder le JWT et extraire le rôle
-  const getUserRoleFromToken = () => {
-    try {
-      const token = getCleanToken();
-      if (!token) return null;
-
-      const payload = token.split('.')[1];
-      if (!payload) return null;
-
-      const decodedPayload = JSON.parse(atob(payload));
-      return decodedPayload.role || null;
-    } catch (error) {
-      console.error("Erreur lors du décodage du token:", error);
-      return null;
-    }
-  };
-
-  // Protection de route - Uniquement SUPER_ADMIN
+  // Charger les utilisateurs au montage du composant
   useEffect(() => {
     const role = getUserRoleFromToken();
     setUserRole(role);
@@ -347,7 +330,7 @@ export default function AdminUsersPage() {
           ? "Inactif"
           : "Suspendu",
       // derniereConnexion: user.lastLogin || "",
-      creeLe: user.createdAt || "",
+      creeLe: formatDate(user.createdAt) || "",
     }));
 
     const headers = [
@@ -411,7 +394,7 @@ export default function AdminUsersPage() {
                 : "Suspendu"
             }</td>
             <!-- <td>${user.lastLogin || ""}</td> -->
-            <td>${user.createdAt || ""}</td>
+            <td>${formatDate(user.createdAt) || ""}</td>
           </tr>
         `
       )
@@ -639,7 +622,12 @@ export default function AdminUsersPage() {
             </Table.Row>
           ) : (
             filteredUsers.map((user, index) => (
-              <Table.Row key={user.id || `user-${index}`} id={user.id}>
+              <Table.Row 
+                key={user.id || `user-${index}`}
+                id={user.id}
+                className="cursor-pointer hover:bg-indigo-50/40 transition-colors duration-200"
+                onClick={() => router.push(`/admin/users/${user.id}`)}
+              >
                 <Table.Cell>
                   <div className="flex items-center gap-2">
                     <div className="w-8 h-8 bg-indigo-100 rounded-full flex items-center justify-center">
@@ -676,29 +664,50 @@ export default function AdminUsersPage() {
                   </span>
                 </Table.Cell>
                 {/* <Table.Cell>{user.lastLogin}</Table.Cell> */}
-                <Table.Cell>{user.createdAt}</Table.Cell>
-                <Table.Cell>
-                  <div className="flex gap-2">
-                    <Button
-                      icon={<Edit size={16} />}
-                      size="sm"
-                      variant="ghost"
-                      title="Modifier"
-                      link={user.id ? `/admin/users/${user.id}` : undefined}
-                      disabled={loading || !user.id}
+                <Table.Cell>{formatDate(user.createdAt)}</Table.Cell>
+                <Table.Cell onClick={(e: React.MouseEvent<HTMLElement>) => e.stopPropagation()}>
+                  <div className="relative">
+                    <button
+                      onClick={(e: React.MouseEvent<HTMLButtonElement>) => {
+                        e.stopPropagation();
+                        setOpenMenuUserId(openMenuUserId === user.id ? null : user.id);
+                      }}
+                      className="inline-flex items-center gap-2 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md transition-colors text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                      title="Gérer"
+                      disabled={loading}
                     >
-                      Modifier
-                    </Button>
-                    <Button
-                      icon={<Trash size={16} />}
-                      size="sm"
-                      variant="danger"
-                      title="Supprimer"
-                      onClick={() => handleDelete(user.id)}
-                      disabled={loading || isDeleting === user.id || !user.id}
-                    >
-                      {isDeleting === user.id ? "..." : "Supprimer"}
-                    </Button>
+                      <Settings size={16} className={`transition-transform ${openMenuUserId === user.id ? 'rotate-180' : ''}`} />
+                      Gérer
+                    </button>
+
+                    {openMenuUserId === user.id && (
+                      <div className="absolute right-0 top-full mt-2 z-50 bg-white rounded-lg border border-gray-200 shadow-lg min-w-[150px]">
+                        <button
+                          onClick={(ev: React.MouseEvent<HTMLButtonElement>) => {
+                            ev.stopPropagation();
+                              router.push(`/admin/users/${user.id}/edit`);
+                            setOpenMenuUserId(null);
+                          }}
+                          disabled={loading || !user.id}
+                          className="w-full text-left px-4 py-2.5 hover:bg-gray-50 flex items-center gap-2 text-sm text-gray-700 border-b border-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          <Edit size={16} />
+                          Modifier
+                        </button>
+                        <button
+                          onClick={(ev: React.MouseEvent<HTMLButtonElement>) => {
+                            ev.stopPropagation();
+                            handleDelete(user.id);
+                            setOpenMenuUserId(null);
+                          }}
+                          disabled={loading}
+                          className="w-full text-left px-4 py-2.5 hover:bg-red-50 flex items-center gap-2 text-sm text-red-600 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          <Trash size={16} />
+                          Supprimer
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </Table.Cell>
               </Table.Row>

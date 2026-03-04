@@ -118,7 +118,6 @@ function toApiRole(role?: UpdateAdminUserPayload['role']): string | undefined {
 function toApiUpdatePayload(
   payload: UpdateAdminUserPayload
 ): Record<string, unknown> {
-  console.log('🔄 FUNCTION CALLED: toApiUpdatePayload - timestamp:', new Date().toISOString());
   const updatePayload: Record<string, unknown> = {};
 
   if (payload.prenom !== undefined) {
@@ -148,8 +147,9 @@ function toApiUpdatePayload(
     updatePayload.status = statusMap[payload.status] || payload.status;
   }
 
-  console.log('🔄 INPUT:', JSON.stringify(payload, null, 2));
-  console.log('🔄 OUTPUT:', JSON.stringify(updatePayload, null, 2));
+  console.log('✅ toApiUpdatePayload - INPUT:', JSON.stringify(payload, null, 2));
+  console.log('✅ toApiUpdatePayload - OUTPUT:', JSON.stringify(updatePayload, null, 2));
+  console.log('🟢 Champs envoyés au backend: [' + Object.keys(updatePayload).join(', ') + ']');
   return updatePayload;
 }
 
@@ -187,18 +187,9 @@ export async function getAdminUserById(id: string): Promise<AdminUser> {
  */
 export async function createAdminUser(payload: CreateAdminUserPayload): Promise<AdminUser> {
   try {
-    // Validation finale avant envoi
-    if (!payload.nom || typeof payload.nom !== 'string') {
-      throw new Error('Le champ "nom" est requis et doit être une chaîne de caractères');
-    }
-    if (!payload.prenom || typeof payload.prenom !== 'string') {
-      throw new Error('Le champ "prenom" est requis et doit être une chaîne de caractères');
-    }
-    
-    console.log('📤 API REQUEST - createAdminUser:', JSON.stringify(payload, null, 2));
-    console.log('✅ VERIFICATION: Payload contient "nom" et "prenom", pas "name"');
-    
+    console.log('🔄 Payload envoyé à /api/admin/users:', payload);
     const newUser = await apiPost<any>('/api/admin/users', payload);
+    console.log('✅ Réponse de création:', newUser);
     return mapAdminUser(newUser);
   } catch (error) {
     console.error('Erreur lors de la création d\'un utilisateur admin:', error);
@@ -214,9 +205,12 @@ export async function updateAdminUser(
   payload: UpdateAdminUserPayload
 ): Promise<AdminUser> {
   try {
-    console.log('DEBUG: updateAdminUser received payload:', payload);
+    console.log('🔄 updateAdminUser - Payload reçu du formulaire:', JSON.stringify(payload, null, 2));
     const updatePayload = toApiUpdatePayload(payload);
-    console.log('DEBUG: updateAdminUser sending to API:', updatePayload);
+    console.log('🔄 updateAdminUser - Payload transformé pour API:', JSON.stringify(updatePayload, null, 2));
+    console.log('🔴 Vérification: has field "name"?', 'name' in updatePayload);
+    console.log('🟢 Vérification: has field "nom"?', 'nom' in updatePayload);
+    console.log('🟢 Vérification: has field "prenom"?', 'prenom' in updatePayload);
     const updatedUser = await apiPatch<any>(
       `/api/admin/users/${id}`,
       updatePayload

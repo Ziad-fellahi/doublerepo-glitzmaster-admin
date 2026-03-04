@@ -120,7 +120,7 @@ export default function LeadsPage() {
         </Table.Head>
         <Table.Body>
           {[...Array(10)].map((_, index) => (
-            <Table.Row key={index}>
+            <Table.Row key={index} className="hover:bg-emerald-50/30 transition-colors duration-200 cursor-pointer">
               <Table.Cell>2025-08-28</Table.Cell>
               <Table.Cell>Géne</Table.Cell>
               <Table.Cell>Gautier</Table.Cell>
