@@ -1,5 +1,5 @@
 import Button from "./Button";
-import { Edit, Eye, Trash, Lock, Mail, ShieldAlert } from "lucide-react";
+import { Eye, Trash, Lock, Mail, ShieldAlert } from "lucide-react";
 
 // Interface correspondant au schéma MongoDB User du backend
 export interface User {
@@ -16,10 +16,19 @@ export interface User {
 
 interface UserCardProps {
   user?: User;
+  schoolId?: string;
 }
 
-export default function UserCard({ user }: UserCardProps) {
+export default function UserCard({ user, schoolId }: UserCardProps) {
   if (!user) return null;
+
+  const targetSchoolId = schoolId || user.ownedSchools?.[0];
+  const viewUrl = targetSchoolId
+    ? `/schools/${targetSchoolId}/users/${user._id}`
+    : "";
+  const editUrl = targetSchoolId
+    ? `/schools/${targetSchoolId}/users/${user._id}/edit`
+    : "";
   
   return (
     <div className="bg-gray-50 rounded-md p-4 shadow-xs flex flex-col lg:flex-row gap-4 lg:items-center justify-between border border-gray-100 hover:border-gray-200 transition-colors">
@@ -42,11 +51,33 @@ export default function UserCard({ user }: UserCardProps) {
       {/* Actions (Boutons) */}
       {/* Ajout de flex-wrap pour que les boutons s'adaptent bien sur tablette */}
       <div className="flex flex-wrap lg:flex-nowrap gap-2">
-        <Button size="sm" icon={<Eye size={16} />} variant="secondary">
+        <Button
+          onClick={() => {
+            if (!viewUrl) {
+              return;
+            }
+            window.location.href = viewUrl;
+          }}
+          size="sm"
+          icon={<Eye size={16} />}
+          variant="secondary"
+          disabled={!viewUrl}
+        >
           Voir
         </Button>
         
-        <Button onClick={() => window.location.href = `/schools/${user.ownedSchools?.[0]}/users/${user._id}/edit`} size="sm" icon={<Mail size={16} />} variant="primary">
+        <Button
+          onClick={() => {
+            if (!editUrl) {
+              return;
+            }
+            window.location.href = editUrl;
+          }}
+          size="sm"
+          icon={<Mail size={16} />}
+          variant="primary"
+          disabled={!editUrl}
+        >
           Modifier
         </Button>
         <Button size="sm" icon={<Mail size={16} />} variant="success">

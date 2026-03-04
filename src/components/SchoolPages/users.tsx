@@ -62,7 +62,9 @@ export default function UsersPage() {
       {users.length === 0 ? (
         <div className="text-gray-500 text-sm">Aucun utilisateur trouvé</div>
       ) : (
-        users.map((user) => <UserCard key={user._id} user={user} />)
+        users.map((user) => (
+          <UserCard key={user._id} user={user} schoolId={schoolId} />
+        ))
       )}
     </section>
   );

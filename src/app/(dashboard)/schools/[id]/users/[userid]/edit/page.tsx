@@ -8,6 +8,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import Cookies from "js-cookie";
+import { API_BASE_URL } from "@/services/api";
 
 // 1. Le schéma de validation (Zod) - On ne met pas le mot de passe ici
 const formSchema = z.object({
@@ -24,8 +25,8 @@ export default function EditStaffPage() {
   const params = useParams();
   
   // Récupération des IDs depuis l'URL dynamique de Next.js
-  const schoolId = Array.isArray(params?.schoolId) ? params.schoolId[0] : params?.schoolId;
-  const userId = Array.isArray(params?.userId) ? params.userId[0] : params?.userId || params?.id;
+  const schoolId = Array.isArray(params?.id) ? params.id[0] : params?.id;
+  const userId = Array.isArray(params?.userid) ? params.userid[0] : params?.userid;
 
   const [isLoading, setIsLoading] = useState(true);
 
@@ -51,12 +52,13 @@ export default function EditStaffPage() {
       }
 
       try {
-        const response = await fetch(`http://localhost:4000/api/users/${userId}`, {
+        const response = await fetch(`${API_BASE_URL}/api/admin/users/${userId}`, {
           headers: { Authorization: `Bearer ${token}` },
         });
 
         if (response.ok) {
-          const userData = await response.json();
+          const payload = await response.json();
+          const userData = payload?.data ?? payload;
           // On injecte les données récupérées directement dans le formulaire
           reset({
             nom: userData.nom,
@@ -87,7 +89,7 @@ export default function EditStaffPage() {
 
     try {
       // 🚀 On utilise PATCH pour mettre à jour
-      const response = await fetch(`http://localhost:4000/api/users/${userId}`, {
+      const response = await fetch(`${API_BASE_URL}/api/admin/users/${userId}`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
