@@ -50,7 +50,7 @@ export default function PaymentsTable() {
       }
 
       // Récupération du token depuis le localStorage
-      const token = localStorage.getItem("authToken");
+      const token = localStorage.getItem("access_token");
       
       if (!token) {
         throw new Error("Token d'authentification non trouvé");
@@ -94,7 +94,7 @@ export default function PaymentsTable() {
         return;
       }
 
-      const token = localStorage.getItem("authToken");
+      const token = localStorage.getItem("access_token");
       
       if (!token) {
         throw new Error("Token d'authentification non trouvé");

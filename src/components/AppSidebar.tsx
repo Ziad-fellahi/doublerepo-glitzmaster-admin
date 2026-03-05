@@ -18,6 +18,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Image from "next/image";
 import { api } from "@/services/api";
+import { getUserFromToken } from "@/lib/auth";
+import { clearAllAuthData } from "@/lib/tokenUtils";
+import AnimatedNumber from "@/components/AnimatedNumber";
+import Cookies from "js-cookie";
 
 import {
   Sidebar,
@@ -75,7 +79,8 @@ export function AppSidebar({ isSuperAdmin = true, ...props }: AppSidebarProps) {
 
   useEffect(() => {
     setMounted(true);
-    // Récupère le nombre initial de messages en attente
+
+    // Récupère le nombre de messages
     fetchPendingCount();
 
     // Écoute les mises à jour de statut des contacts
@@ -92,6 +97,22 @@ export function AppSidebar({ isSuperAdmin = true, ...props }: AppSidebarProps) {
     };
   }, []);
 
+  const user = mounted ? getUserFromToken() : null;
+
+  useEffect(() => {
+    if (!mounted) return;
+
+    console.log('User du token:', user);
+
+    if (user && (!user.prenom || !user.nom)) {
+      localStorage.removeItem('access_token');
+      localStorage.removeItem('refresh_token');
+      Cookies.remove('token', { path: '/' });
+      Cookies.remove('refresh_token', { path: '/' });
+      window.location.href = '/login';
+    }
+  }, [mounted, user]);
+
   const menuItems = [
     { id: "dashboard", label: "Tableau de Bord", icon: LayoutDashboard, href: "/dashboard" },
     { id: "schools", label: "Auto Écoles", icon: School, href: "/schools" },
@@ -107,13 +128,7 @@ export function AppSidebar({ isSuperAdmin = true, ...props }: AppSidebarProps) {
   ];
 
   const handleLogout = async () => {
-    const getCookie = (name: string) => {
-      const value = `; ${document.cookie}`;
-      const parts = value.split(`; ${name}=`);
-      if (parts.length === 2) return parts.pop()?.split(';').shift();
-    };
-
-    const token = getCookie('token');
+    const token = Cookies.get('token');
 
     try {
       if (token && API_BASE_URL) {
@@ -125,21 +140,18 @@ export function AppSidebar({ isSuperAdmin = true, ...props }: AppSidebarProps) {
     } catch (err) {
       console.error("Erreur lors de la déconnexion backend:", err);
     } finally {
-      document.cookie = "token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 UTC; SameSite=Lax";
-      document.cookie = "refresh_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 UTC; SameSite=Lax";
-      localStorage.removeItem("user_prenom");
-      localStorage.removeItem("user_nom");
+      // Nettoyage complet des tokens et données d'authentification
+      clearAllAuthData();
+      console.log('🔒 Déconnexion terminée');
       window.location.href = "/login";
     }
   };
 
-  // Fonction pour récupérer le nom proprement
-  const getUserName = () => {
+  // Fonction pour formater le nom de l'utilisateur
+  const getUserDisplayName = (): string => {
     if (!mounted) return "Chargement...";
-    const p = localStorage.getItem("user_prenom");
-    const n = localStorage.getItem("user_nom");
-    if (!p && !n) return "Utilisateur";
-    return `${p || ""} ${n || ""}`.trim();
+    if (!user) return "Utilisateur";
+    return `${user.prenom ?? ""} ${user.nom ?? ""}`.trim() || "Utilisateur";
   };
 
   return (
@@ -167,20 +179,16 @@ export function AppSidebar({ isSuperAdmin = true, ...props }: AppSidebarProps) {
       <SidebarContent>
         <SidebarGroup>
           <div className="px-4 pb-4 flex flex-col gap-1">
-  <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
-    Connecté en tant que
-  </span>
-  <div className="flex items-center gap-2">
-    <div className="size-2 rounded-full bg-green-500 animate-pulse" />
-    <span className="text-sm font-medium text-sidebar-foreground">
-      {mounted ? (
-        `${localStorage.getItem("user_prenom") || "Utilisateur"} ${localStorage.getItem("user_nom") || ""}`.trim()
-      ) : (
-        "Chargement..."
-      )}
+    <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
+      Connecté en tant que :
     </span>
+    <div className="flex items-center gap-2">
+      <div className="size-2 rounded-full bg-green-500 animate-pulse" />
+      <span className="text-sm font-medium text-sidebar-foreground">
+        {getUserDisplayName()}
+      </span>
+    </div>
   </div>
-</div>
 
           <SidebarGroupLabel>Navigation</SidebarGroupLabel>
           <SidebarGroupContent>
@@ -199,7 +207,7 @@ export function AppSidebar({ isSuperAdmin = true, ...props }: AppSidebarProps) {
                       </div>
                       {item.id === "serviceClient" && pendingCount > 0 && (
                         <span className="ml-auto bg-red-600 text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-full min-w-[18px] text-center">
-                          {pendingCount}
+                          <AnimatedNumber value={pendingCount} />
                         </span>
                       )}
                     </Link>
@@ -243,8 +251,7 @@ export function AppSidebar({ isSuperAdmin = true, ...props }: AppSidebarProps) {
           <SidebarMenuItem>
             <SidebarMenuButton 
               onClick={handleLogout} 
-              className="text-red-600 hover:text-red-700 cursor-pointer"
-            >
+              className="text-red-600 hover:text-red-700 cursor-pointer">
               <DoorOpen className="size-4" />
               <span>Déconnexion</span>
             </SidebarMenuButton>

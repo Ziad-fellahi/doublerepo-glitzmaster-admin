@@ -213,7 +213,7 @@ export default function PaymentsPage() {
       if (response.status === 401) {
         Cookies.remove('token');
         Cookies.remove('refresh_token');
-        localStorage.removeItem('user_prenom');
+        localStorage.clear(); // ✅ Vide complètement le localStorage au logout
         localStorage.removeItem('user_nom');
         window.location.href = "/login";
         return new Promise(() => {}); // Stoppe l'exécution

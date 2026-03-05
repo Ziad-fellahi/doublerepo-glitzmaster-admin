@@ -5,7 +5,6 @@ import Button from "@/components/Button";
 import { Eye, EyeOff, AlertCircle } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useEffect} from "react";
 import Cookies from "js-cookie";
 
 export default function LoginPage() {
@@ -57,18 +56,15 @@ export default function LoginPage() {
         throw new Error(data.message || "Identifiants incorrects");
       }
 
-      // 1. Enregistre le Token dans le COOKIE
+      localStorage.setItem("access_token", data.access_token);
+      localStorage.setItem("refresh_token", data.refresh_token ?? "");
+
+      // Conserve aussi le cookie pour la protection middleware côté Next.js
       Cookies.set('token', data.access_token, {
         path: '/',
         expires: 1,
         sameSite: 'lax'
       });
-
-      // 2. Enregistre le Prénom ET le Nom dans le localStorage
-      if (data.user) {
-        if (data.user.prenom) localStorage.setItem("user_prenom", data.user.prenom);
-        if (data.user.nom) localStorage.setItem("user_nom", data.user.nom);
-      }
 
       // 3. Redirection
       router.push("/dashboard");
@@ -148,6 +144,15 @@ export default function LoginPage() {
                   disabled={isLoading}
                 >
                   {showPassword ? <Eye size={20} /> : <EyeOff size={20} />}
+                </button>
+              </div>
+              <div className="text-right mt-2">
+                <button
+                  type="button"
+                  onClick={() => alert('Fonctionnalité en cours de développement')}
+                  className="text-xs text-gray-900 hover:text-black hover:underline transition-all duration-300 ease-in-out cursor-pointer"
+                >
+                  Mot de passe oublié ?
                 </button>
               </div>
             </div>

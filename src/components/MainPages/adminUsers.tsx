@@ -22,6 +22,7 @@ import {
   deleteAdminUser,
   type AdminUser,
 } from "@/services/adminUsers";
+import { getCleanToken, getUserRoleFromToken } from "@/lib/tokenUtils";
 
 // Configuration de l'API avec fallback sécurisé
 const getApiUrl = (): string => {
@@ -87,31 +88,6 @@ export default function AdminUsersPage() {
   const [userRole, setUserRole] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
   const [isDeletingMultiple, setIsDeletingMultiple] = useState(false);
-
-  // Fonction pour extraire le rôle du token JWT
-  const getUserRoleFromToken = (): string | null => {
-    try {
-      const token = Cookies.get("token");
-      if (!token) return null;
-
-      // Décoder le JWT (payload est la partie centrale entre les deux points)
-      const payload = token.split(".")[1];
-      if (!payload) return null;
-
-      const decodedPayload = JSON.parse(atob(payload));
-      return decodedPayload.role || null;
-    } catch (err) {
-      console.error("Erreur lors du décodage du token:", err);
-      return null;
-    }
-  };
-
-  // Fonction pour obtenir un token propre
-  const getCleanToken = (): string | null => {
-    const token = Cookies.get("token");
-    if (!token) return null;
-    return token.trim();
-  };
 
   // Charger les utilisateurs au montage du composant
   useEffect(() => {

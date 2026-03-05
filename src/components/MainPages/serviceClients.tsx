@@ -60,7 +60,7 @@ export default function ServiceClientsPage() {
 
   const getToken = () => {
     const cookieToken = Cookies.get("token")?.trim();
-    return cookieToken || localStorage.getItem("authToken")?.trim() || "";
+    return cookieToken || localStorage.getItem("access_token")?.trim() || "";
   };
 
   const fetchContacts = async () => {

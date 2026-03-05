@@ -29,12 +29,10 @@ interface ApiResponse<T> {
  * Gère les sessions expirées en redirigeant immédiatement vers login
  */
 function handleUnauthorized(): Promise<never> {
-  // Nettoyage des données de session
+  // Nettoyage complet des données de session
   Cookies.remove('token');
   Cookies.remove('refresh_token');
-  localStorage.removeItem('user_prenom');
-  localStorage.removeItem('user_nom');
-  localStorage.removeItem('authToken'); // Pour compatibilité avec les anciens tokens
+  localStorage.clear(); // ✅ Vide complètement le localStorage
   
   // Redirection forcée immédiate
   window.location.href = '/login';
@@ -60,7 +58,7 @@ async function checkResponse(response: Response): Promise<Response> {
  */
 function getAuthToken(): string | null {
   if (typeof window === 'undefined') return null;
-  return Cookies.get('token') || localStorage.getItem('authToken') || null;
+  return Cookies.get('token') || localStorage.getItem('access_token') || null;
 }
 
 /**
