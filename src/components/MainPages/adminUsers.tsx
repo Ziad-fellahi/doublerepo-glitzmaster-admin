@@ -76,6 +76,26 @@ const formatDate = (dateString: string | undefined): string => {
   }
 };
 
+// Fonction pour récupérer le rôle depuis le token JWT
+const getUserRoleFromToken = (): string | null => {
+  const token = Cookies.get("token");
+  if (!token) return null;
+
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1]));
+    return payload.role || null;
+  } catch {
+    return null;
+  }
+};
+
+// Fonction pour nettoyer le token
+const getCleanToken = (): string | null => {
+  const token = Cookies.get("token");
+  if (!token) return null;
+  return token.trim();
+};
+
 export default function AdminUsersPage() {
   const router = useRouter();
   const [users, setUsers] = useState<AdminUser[]>([]);
@@ -162,16 +182,31 @@ export default function AdminUsersPage() {
       }
 
       // Nettoyage et validation des données
-      const sanitizedUsers = usersArray.map((user: any) => ({
-        id: user._id || user.id,
-        name: user.name || "Non renseigné",
-        email: user.email || "Non renseigné",
-        role: user.role || "viewer",
-        status: user.status || "inactive",
-        lastLogin: user.lastLogin ? new Date(user.lastLogin).toLocaleString("fr-FR") : "Jamais",
-        createdAt: user.createdAt ? new Date(user.createdAt).toLocaleDateString("fr-FR") : "Inconnue",
-        // Ne PAS inclure: token, password, __v, ou autres données sensibles
-      }));
+      const sanitizedUsers = usersArray.map((user: any) => {
+        // Construire le nom à partir de nom/prenom ou du champ name
+        let fullName = user.name || "";
+        
+        // Si pas de name, construire à partir de nom et prenom
+        if (!fullName && (user.nom || user.prenom)) {
+          fullName = `${user.prenom || ""} ${user.nom || ""}`.trim();
+        }
+        
+        // Fallback final
+        if (!fullName) {
+          fullName = "Non renseigné";
+        }
+        
+        return {
+          id: user._id || user.id,
+          name: fullName,
+          email: user.email || "Non renseigné",
+          role: user.role || "viewer",
+          status: user.status || "inactive",
+          lastLogin: user.lastLogin ? new Date(user.lastLogin).toLocaleString("fr-FR") : "Jamais",
+          createdAt: user.createdAt ? new Date(user.createdAt).toLocaleDateString("fr-FR") : "Inconnue",
+          // Ne PAS inclure: token, password, __v, ou autres données sensibles
+        };
+      });
 
       setUsers(sanitizedUsers);
     } catch (err) {

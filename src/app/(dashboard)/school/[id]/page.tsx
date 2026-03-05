@@ -59,6 +59,7 @@ export default function SchoolPage() {
 const schoolId = Array.isArray(params?.id) ? params.id[0] : params?.id;
   const [school, setSchool] = useState<School | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isBlockingLoading, setIsBlockingLoading] = useState(false);
   const [activeTab, setActiveTab] = useState("paiements"); // Typo corrigée
 
   const tabs: TabItem[] = [
@@ -76,6 +77,54 @@ const schoolId = Array.isArray(params?.id) ? params.id[0] : params?.id;
 
   const handleTabClick = (tab: string) => {
     setActiveTab(tab);
+  };
+
+  const handleBlockSchool = async () => {
+    const token = Cookies.get("token");
+    
+    if (!token) {
+      toast.error("Non autorisé", { description: "Veuillez vous connecter." });
+      return;
+    }
+
+    if (!schoolId) {
+      toast.error("Erreur", { description: "Identifiant d'école manquant." });
+      return;
+    }
+
+    setIsBlockingLoading(true);
+
+    try {
+      // Déterminer si l'école est actuellement bloquée
+      const isCurrentlyBlocked = school?.payment_status === "BLOQUÉ";
+      const endpoint = isCurrentlyBlocked ? "unblock" : "block";
+      const action = isCurrentlyBlocked ? "débloquée" : "bloquée";
+
+      const response = await fetch(
+        `http://localhost:4000/api/schools/${schoolId}/${endpoint}`,
+        {
+          method: "PATCH",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+        }
+      );
+
+      if (!response.ok) {
+        toast.error("Erreur", { description: `Impossible de ${endpoint.toLowerCase()} l'école.` });
+        return;
+      }
+
+      const data = await response.json();
+      setSchool(data.school);
+      toast.success(`Succès`, { description: `École ${action} avec succès.` });
+    } catch (error) {
+      console.error("Erreur lors du blocage/déblocage:", error);
+      toast.error("Erreur réseau", { description: "Le serveur est injoignable." });
+    } finally {
+      setIsBlockingLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -191,8 +240,14 @@ const schoolId = Array.isArray(params?.id) ? params.id[0] : params?.id;
         <Button size="sm" icon={<Edit size={16} />} variant="primary" link={`/schools/${schoolId}/edit`}>
           Modifier
         </Button>
-        <Button size="sm" icon={<Lock size={16} />} variant="danger">
-          Bloquer
+        <Button 
+          size="sm" 
+          icon={<Lock size={16} />} 
+          variant={school?.payment_status === "BLOQUÉ" ? "success" : "danger"}
+          onClick={handleBlockSchool}
+          disabled={isBlockingLoading}
+        >
+          {isBlockingLoading ? "Chargement..." : school?.payment_status === "BLOQUÉ" ? "Débloquer" : "Bloquer"}
         </Button>
         <Button size="sm" icon={<MailIcon size={16} />} variant="success">
           Générer l&apos;accès

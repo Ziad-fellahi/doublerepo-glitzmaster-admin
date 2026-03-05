@@ -13,6 +13,7 @@ import {
   FileText,
   Shield,
   BookA,
+  BarChart3,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -117,6 +118,7 @@ export function AppSidebar({ isSuperAdmin = true, ...props }: AppSidebarProps) {
     { id: "dashboard", label: "Tableau de Bord", icon: LayoutDashboard, href: "/dashboard" },
     { id: "schools", label: "Auto Écoles", icon: School, href: "/schools" },
     { id: "payments", label: "Paiments", icon: CreditCard, href: "/payments" },
+    { id: "statistique", label: "Statistique", icon: BarChart3, href: "/statistique" },
     { id: "leads", label: "Leads", icon: User, href: "/leads" },
     { id: "serviceClient", label: "Service Clients", icon: Headset, href: "/service-clients" },
     { id: "admin-code", label: "Code de la route", icon: BookA, href: "/admin-code" },
