@@ -12,6 +12,9 @@ import {
   FileText,
 } from "lucide-react";
 import ActionGroupButton from "./ButtonGroups";
+import { useState } from "react";
+import { toast } from "sonner";
+import Cookies from "js-cookie";
 
 interface School {
   _id: string;
@@ -33,6 +36,7 @@ interface School {
 
 interface SchoolCardProps {
   school?: School;
+  onBlockChange?: (schoolId: string, newStatus: string) => void;
 }
 
 const paymentStatusColors: Record<
@@ -50,10 +54,61 @@ const planTypeLabels: Record<string, string> = {
   NEED_TO_CONTACT: "À Contacter",
 };
 
-export default function SchoolCard({ school }: SchoolCardProps) {
+export default function SchoolCard({ school, onBlockChange }: SchoolCardProps) {
+  const [isBlockingLoading, setIsBlockingLoading] = useState(false);
+  const [currentStatus, setCurrentStatus] = useState(school?.payment_status || "EN_ATTENTE");
+
   if (!school) return null;
 
-  const paymentStatus = paymentStatusColors[school.payment_status] || paymentStatusColors.EN_ATTENTE;
+  const handleBlockSchool = async () => {
+    const token = Cookies.get("token");
+    
+    if (!token) {
+      toast.error("Non autorisé", { description: "Veuillez vous connecter." });
+      return;
+    }
+
+    setIsBlockingLoading(true);
+
+    try {
+      const isCurrentlyBlocked = currentStatus === "BLOQUÉ";
+      const endpoint = isCurrentlyBlocked ? "unblock" : "block";
+      const action = isCurrentlyBlocked ? "débloquée" : "bloquée";
+
+      const response = await fetch(
+        `http://localhost:4000/api/schools/${school._id}/${endpoint}`,
+        {
+          method: "PATCH",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+        }
+      );
+
+      if (!response.ok) {
+        toast.error("Erreur", { description: `Impossible de ${endpoint.toLowerCase()} l'école.` });
+        return;
+      }
+
+      const data = await response.json();
+      const newStatus = data.school.payment_status;
+      setCurrentStatus(newStatus);
+      
+      if (onBlockChange) {
+        onBlockChange(school._id, newStatus);
+      }
+      
+      toast.success("Succès", { description: `École ${action} avec succès.` });
+    } catch (error) {
+      console.error("Erreur lors du blocage/déblocage:", error);
+      toast.error("Erreur réseau", { description: "Le serveur est injoignable." });
+    } finally {
+      setIsBlockingLoading(false);
+    }
+  };
+
+  const paymentStatus = paymentStatusColors[currentStatus] || paymentStatusColors.EN_ATTENTE;
 
   return (
     <div className="bg-white rounded-lg border border-gray-200 p-4 lg:p-6 hover:shadow-md transition-all duration-200">
@@ -148,12 +203,11 @@ export default function SchoolCard({ school }: SchoolCardProps) {
               },
             },
             {
-              label: school.payment_status === "BLOQUÉ" ? "Débloquer" : "Bloquer",
+              label: currentStatus === "BLOQUÉ" ? "Débloquer" : "Bloquer",
               icon: <Lock size={16} />,
-              onClick: () => {
-                console.log("Toggle block pour", school._id);
-              },
+              onClick: handleBlockSchool,
               variant: "danger",
+              disabled: isBlockingLoading,
             },
           ]}
         />
