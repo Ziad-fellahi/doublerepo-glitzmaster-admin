@@ -22,6 +22,8 @@ interface UserSchool {
 
 interface UserDetailData extends AdminUser {
   phone?: string;
+  nom?: string;
+  prenom?: string;
   schools?: (UserSchool | string)[];
   schoolDetails?: Map<string, UserSchool>;
 }
@@ -48,10 +50,15 @@ export default function AdminUserDetailPage({ userId }: AdminUserDetailPageProps
         const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
         let schoolsData: (UserSchool | string)[] = [];
         
-        // Premier essai: endpoint dédié aux écoles
+        // Initialiser les champs supplémentaires
+        let nom: string | undefined;
+        let prenom: string | undefined;
+        let phone: string | undefined;
+        
+        // Récupérer les données complètes depuis l'endpoint utilisateur pour avoir nom, prenom, tel, et écoles
         try {
-          const schoolsRes = await fetch(
-            `${API_BASE_URL}/api/admin/users/${userId}/schools`,
+          const userRes = await fetch(
+            `${API_BASE_URL}/api/admin/users/${userId}`,
             {
               headers: {
                 Authorization: `Bearer ${token}`,
@@ -59,30 +66,29 @@ export default function AdminUserDetailPage({ userId }: AdminUserDetailPageProps
             }
           );
           
-          if (schoolsRes.ok) {
-            const result = await schoolsRes.json();
-            console.log("📚 Réponse écoles endpoint /schools:", result);
+          if (userRes.ok) {
+            const response = await userRes.json();
             
-            // Gérer plusieurs formats possibles
-            if (Array.isArray(result)) {
-              schoolsData = result;
-            } else if (result.data && Array.isArray(result.data)) {
-              schoolsData = result.data;
-            } else if (result.schools && Array.isArray(result.schools)) {
-              schoolsData = result.schools;
-            }
-          } else {
-            console.log(`❌ Endpoint /schools retourne ${schoolsRes.status}, essai endpoint utilisateur...`);
+            // Les données sont dans la clé "data"
+            const fullUserData = response.data || response;
+            
+            // Utiliser le champ ownedSchools from API response
+            schoolsData = fullUserData.ownedSchools || [];
+            
+            // Extraire aussi nom, prenom et tel de l'API
+            nom = fullUserData.nom;
+            prenom = fullUserData.prenom;
+            phone = fullUserData.tel;
           }
-        } catch (schoolErr) {
-          console.log("❌ Erreur réseau endpoint /schools");
+        } catch (err) {
+          console.error("Erreur lors de la récupération des données utilisateur:", err);
         }
         
-        // Second essai: récupérer depuis l'endpoint utilisateur si pas encore trouvé
+        // Premier essai: endpoint dédié aux écoles (si pas encore trouvé via endpoint user)
         if (!schoolsData || schoolsData.length === 0) {
           try {
-            const userRes = await fetch(
-              `${API_BASE_URL}/api/admin/users/${userId}`,
+            const schoolsRes = await fetch(
+              `${API_BASE_URL}/api/admin/users/${userId}/schools`,
               {
                 headers: {
                   Authorization: `Bearer ${token}`,
@@ -90,27 +96,22 @@ export default function AdminUserDetailPage({ userId }: AdminUserDetailPageProps
               }
             );
             
-            if (userRes.ok) {
-              const response = await userRes.json();
-              console.log("👤 RÉPONSE API COMPLÈTE:", response);
-              console.log("👤 Clés disponibles:", Object.keys(response));
+            if (schoolsRes.ok) {
+              const result = await schoolsRes.json();
               
-              // Les données sont dans la clé "data"
-              const fullUserData = response.data || response;
-              console.log("👤 DONNÉES UTILISATEUR (après extraction):", fullUserData);
-              console.log("👤 Clés dans data:", Object.keys(fullUserData));
-              
-              // Utiliser le champ ownedSchools from API response
-              schoolsData = fullUserData.ownedSchools || [];
-              
-              console.log("🔎 Écoles trouvées dans endpoint utilisateur:", schoolsData);
+              // Gérer plusieurs formats possibles
+              if (Array.isArray(result)) {
+                schoolsData = result;
+              } else if (result.data && Array.isArray(result.data)) {
+                schoolsData = result.data;
+              } else if (result.schools && Array.isArray(result.schools)) {
+                schoolsData = result.schools;
+              }
             }
-          } catch (err) {
-            console.log("❌ Impossiblede récupérer l'utilisateur complet:", err);
+          } catch (schoolErr) {
+            console.error("Erreur lors de la récupération des écoles:", schoolErr);
           }
         }
-        
-        console.log("✅ Écoles trouvées:", schoolsData);
         
         // Si pas d'écoles trouvées, vérifier dans userData aussi
         if (!schoolsData || schoolsData.length === 0) {
@@ -118,7 +119,6 @@ export default function AdminUserDetailPage({ userId }: AdminUserDetailPageProps
           const alternativeSchools = userDataAsAny.ownedSchools || [];
           
           if (alternativeSchools && alternativeSchools.length > 0) {
-            console.log("✅ Écoles trouvées dans userData:", alternativeSchools);
             schoolsData = alternativeSchools;
           }
         }
@@ -131,8 +131,6 @@ export default function AdminUserDetailPage({ userId }: AdminUserDetailPageProps
         
         // Fetch full school details for each ID
         if (schoolIds.length > 0) {
-          console.log("🔄 Fetching school details for IDs:", schoolIds);
-          
           try {
             const allSchoolsRes = await fetch(
               `${API_BASE_URL}/api/admin/schools`,
@@ -146,7 +144,6 @@ export default function AdminUserDetailPage({ userId }: AdminUserDetailPageProps
             if (allSchoolsRes.ok) {
               const allSchoolsData = await allSchoolsRes.json();
               const allSchools = (allSchoolsData.data || allSchoolsData.schools || allSchoolsData || []);
-              console.log("📚 All schools fetched:", allSchools);
               
               // Build map from all schools
               const allSchoolsArray = Array.isArray(allSchools) ? allSchools : Object.values(allSchools);
@@ -158,19 +155,20 @@ export default function AdminUserDetailPage({ userId }: AdminUserDetailPageProps
                     _id: schoolId,
                     name: schoolName,
                   });
-                  console.log(`✅ Mapped school ${schoolId}: ${schoolName}`);
                 }
               }
-            } else {
-              console.log(`❌ Failed to fetch schools: ${allSchoolsRes.status}`);
             }
           } catch (err) {
-            console.log("❌ Error fetching schools:", err);
+            console.error("Erreur lors de la récupération des détails des écoles:", err);
           }
         }
         
+        // Créer l'objet UserDetailData avec tous les champs
         setUser({
           ...userData,
+          nom,
+          prenom,
+          phone,
           schools: schoolsData,
           schoolDetails: schoolDetails,
         });
@@ -186,9 +184,10 @@ export default function AdminUserDetailPage({ userId }: AdminUserDetailPageProps
     loadUser();
   }, [userId]);
 
-  const nameParts = user?.name?.split(" ") || [];
-  const prenom = nameParts[0] || "";
-  const nom = nameParts.slice(1).join(" ") || "";
+  // Extraire nom et prénom - priorité aux champs séparés de l'API
+  const userAsAny = user as any;
+  const prenom = userAsAny?.prenom || user?.name?.split(" ")[0] || "";
+  const nom = userAsAny?.nom || user?.name?.split(" ").slice(1).join(" ") || "";
 
   return (
     <section className="space-y-6 p-6">

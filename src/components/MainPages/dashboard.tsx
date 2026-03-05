@@ -9,11 +9,13 @@ import {
   Users,
   Headset,
   RotateCcw,
+  ArrowUpRight,
+  ArrowDownRight,
 } from "lucide-react";
 import { Table } from "../Table";
 import Button from "../Button";
 import { Eye } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import Cookies from "js-cookie";
 import { API_BASE_URL } from "@/services/api";
 
@@ -23,6 +25,7 @@ interface StatCardProps {
   change: number;
   icon: React.ReactNode;
   trend: "up" | "down";
+  bgColor?: string;
 }
 
 interface SchoolSummary {
@@ -34,6 +37,12 @@ interface PaymentSummary {
   amount: number | string;
   paidDate?: string | null;
   createdAt?: string | null;
+}
+
+interface SupportTicket {
+  _id: string;
+  createdAt?: string;
+  status?: string;
 }
 
 interface RecentActivityItem {
@@ -205,6 +214,8 @@ export default function DashboardPage() {
   const [paymentsThisMonth, setPaymentsThisMonth] = useState<number | null>(null);
   const [schoolsChange, setSchoolsChange] = useState<number>(0);
   const [paymentsChange, setPaymentsChange] = useState<number>(0);
+  const [openTickets, setOpenTickets] = useState<number | null>(null);
+  const [ticketsChange, setTicketsChange] = useState<number>(0);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [recentActivity, setRecentActivity] = useState<RecentActivityItem[]>([]);
   const [isLoadingActivity, setIsLoadingActivity] = useState(true);
@@ -231,7 +242,7 @@ export default function DashboardPage() {
       }
 
       try {
-        const [schoolsRes, paymentsRes, recentActivityRes] = await Promise.all([
+        const [schoolsRes, paymentsRes, recentActivityRes, ticketsRes] = await Promise.all([
           fetch(`${API_BASE_URL}/api/schools`, {
             headers: {
               Authorization: `Bearer ${token}`,
@@ -243,6 +254,11 @@ export default function DashboardPage() {
             },
           }),
           fetch(`${API_BASE_URL}/api/dashboard/recent-activity?limit=10`, {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }),
+          fetch(`${API_BASE_URL}/api/contact`, {
             headers: {
               Authorization: `Bearer ${token}`,
             },
@@ -356,6 +372,58 @@ export default function DashboardPage() {
           setRecentActivity([]);
           setActivityError("Impossible de charger l'activité récente.");
         }
+
+        // Traitement des tickets de support
+        if (ticketsRes.ok) {
+          const ticketsData = await ticketsRes.json();
+          const ticketsArray: SupportTicket[] = Array.isArray(ticketsData)
+            ? ticketsData
+            : Array.isArray(ticketsData?.data)
+            ? ticketsData.data
+            : [];
+
+          const now = new Date();
+          const currentMonth = now.getMonth();
+          const currentYear = now.getFullYear();
+          const previousMonthDate = new Date(currentYear, currentMonth - 1, 1);
+          const previousMonth = previousMonthDate.getMonth();
+          const previousMonthYear = previousMonthDate.getFullYear();
+
+          // Compter les tickets en attente (status = pending ou non résolu)
+          const currentMonthTickets = ticketsArray.filter((ticket) => {
+            const isPending = !ticket.status || ticket.status.toLowerCase() !== "resolved";
+            if (!ticket.createdAt) return isPending;
+
+            const createdDate = new Date(ticket.createdAt);
+            const isCurrentMonth =
+              createdDate.getMonth() === currentMonth &&
+              createdDate.getFullYear() === currentYear;
+
+            return isPending && isCurrentMonth;
+          }).length;
+
+          const previousMonthTickets = ticketsArray.filter((ticket) => {
+            const isPending = !ticket.status || ticket.status.toLowerCase() !== "resolved";
+            if (!ticket.createdAt) return false;
+
+            const createdDate = new Date(ticket.createdAt);
+            const isPreviousMonth =
+              createdDate.getMonth() === previousMonth &&
+              createdDate.getFullYear() === previousMonthYear;
+
+            return isPending && isPreviousMonth;
+          }).length;
+
+          // Compter les tickets actuellement ouverts (non résolus)
+          const openTicketsCount = ticketsArray.filter(
+            (ticket) => !ticket.status || ticket.status.toLowerCase() !== "resolved"
+          ).length;
+
+          setOpenTickets(openTicketsCount);
+          setTicketsChange(
+            calculatePercentChange(currentMonthTickets, previousMonthTickets)
+          );
+        }
       } catch (error) {
         console.error("Erreur lors du chargement des stats dashboard:", error);
         setActivityError("Erreur réseau lors du chargement de l'activité récente.");
@@ -407,19 +475,21 @@ export default function DashboardPage() {
     },
     {
       title: "Tickets Ouverts",
-      value: "23",
-      change: -15,
+      value: openTickets ?? "...",
+      change: ticketsChange,
       icon: <Headset size={20} />,
-      trend: "down" as const,
+      trend: ticketsChange >= 0 ? ("up" as const) : ("down" as const),
     },
   ];
 
+
+
   return (
-    <section className="space-y-8 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm lg:p-6">
+    <div className="space-y-6">
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
         <TitleHeader
           title="Tableau de Bord"
-          subtitle="Vue d'ensemble de votre plateforme"
+          subtitle="Vue complète de votre plateforme"
         />
         <Button
           icon={<RotateCcw size={16} className={isRefreshing ? "animate-spin" : ""} />}
@@ -432,84 +502,115 @@ export default function DashboardPage() {
         </Button>
       </div>
 
+      {/* KPI Cards */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
         {stats.map((stat, index) => (
-          <StatCard key={index} {...stat} />
+          <div
+            key={index}
+            className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm hover:shadow-md transition-all"
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                {stat.title}
+              </p>
+              <div className="rounded-lg bg-indigo-100 p-2.5 text-indigo-600">
+                {stat.icon}
+              </div>
+            </div>
+            <p className="text-3xl font-bold text-gray-900 mb-3">{stat.value}</p>
+            <div
+              className={`flex items-center gap-1 text-xs font-semibold ${
+                stat.trend === "up"
+                  ? "text-emerald-700"
+                  : "text-red-700"
+              }`}
+            >
+              {stat.trend === "up" ? (
+                <ArrowUpRight size={16} />
+              ) : (
+                <ArrowDownRight size={16} />
+              )}
+              {Math.abs(stat.change)}% vs dernier mois
+            </div>
+          </div>
         ))}
       </div>
 
-      <div className="mt-8">
+
+
+      {/* Recent Activity */}
+      <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
         <div className="mb-4 flex items-center gap-3">
           <span className="h-6 w-1 rounded-full bg-indigo-600" />
-          <h2 className="text-xl font-semibold text-gray-900">
+          <h2 className="text-lg font-semibold text-gray-900">
             Activité Récente
           </h2>
         </div>
-        <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-        <Table>
-          <Table.Head>
-            <Table.HeadCell>Type</Table.HeadCell>
-            <Table.HeadCell>Description</Table.HeadCell>
-            <Table.HeadCell>École</Table.HeadCell>
-            <Table.HeadCell>Date</Table.HeadCell>
-            <Table.HeadCell>Actions</Table.HeadCell>
-          </Table.Head>
-          <Table.Body>
-            {isLoadingActivity ? (
-              <Table.Row>
-                <Table.Cell className="text-center py-8 text-gray-500">
-                  Chargement...
-                </Table.Cell>
-              </Table.Row>
-            ) : activityError ? (
-              <Table.Row>
-                <Table.Cell className="text-center py-8 text-red-600">
-                  {activityError}
-                </Table.Cell>
-              </Table.Row>
-            ) : recentActivity.length === 0 ? (
-              <Table.Row>
-                <Table.Cell className="text-center py-8 text-gray-500">
-                  Aucune activité récente
-                </Table.Cell>
-              </Table.Row>
-            ) : (
-              recentActivity.map((activity, index) => (
-                <Table.Row
-                  key={activity.id || `activity-${index}`}
-                  id={activity.id || `activity-${index}`}
-                  className="hover:bg-indigo-50/30 transition-colors duration-200 cursor-pointer"
-                >
-                  <Table.Cell>
-                    <span
-                      className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${
-                        getActivityTypeColor(activity.type).bg
-                      } ${getActivityTypeColor(activity.type).text} ${getActivityTypeColor(activity.type).border}`}
-                    >
-                      {activity.type}
-                    </span>
-                  </Table.Cell>
-                  <Table.Cell>
-                    <span
-                      className={`inline-flex rounded-md border px-2.5 py-1 text-sm font-medium ${getActivityDescriptionColor(activity)}`}
-                    >
-                      {formatActivityDescription(activity)}
-                    </span>
-                  </Table.Cell>
-                  <Table.Cell>{activity.school}</Table.Cell>
-                  <Table.Cell>{formatDate(activity.date)}</Table.Cell>
-                  <Table.Cell>
-                    <Button icon={<Eye size={16} />} size="sm" variant="ghost">
-                      Voir
-                    </Button>
+        <div className="overflow-x-auto">
+          <Table>
+            <Table.Head>
+              <Table.HeadCell>Type</Table.HeadCell>
+              <Table.HeadCell>Description</Table.HeadCell>
+              <Table.HeadCell>École</Table.HeadCell>
+              <Table.HeadCell>Date</Table.HeadCell>
+              <Table.HeadCell>Actions</Table.HeadCell>
+            </Table.Head>
+            <Table.Body>
+              {isLoadingActivity ? (
+                <Table.Row>
+                  <Table.Cell className="text-center py-8 text-gray-500">
+                    Chargement...
                   </Table.Cell>
                 </Table.Row>
-              ))
-            )}
-          </Table.Body>
-        </Table>
+              ) : activityError ? (
+                <Table.Row>
+                  <Table.Cell className="text-center py-8 text-red-600">
+                    {activityError}
+                  </Table.Cell>
+                </Table.Row>
+              ) : recentActivity.length === 0 ? (
+                <Table.Row>
+                  <Table.Cell className="text-center py-8 text-gray-500">
+                    Aucune activité récente
+                  </Table.Cell>
+                </Table.Row>
+              ) : (
+                recentActivity.map((activity, index) => (
+                  <Table.Row
+                    key={activity.id || `activity-${index}`}
+                    id={activity.id || `activity-${index}`}
+                    className="hover:bg-indigo-50/30 transition-colors duration-200 cursor-pointer"
+                  >
+                    <Table.Cell>
+                      <span
+                        className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${
+                          getActivityTypeColor(activity.type).bg
+                        } ${getActivityTypeColor(activity.type).text} ${getActivityTypeColor(activity.type).border}`}
+                      >
+                        {activity.type}
+                      </span>
+                    </Table.Cell>
+                    <Table.Cell>
+                      <span
+                        className={`inline-flex rounded-md border px-2.5 py-1 text-sm font-medium ${getActivityDescriptionColor(activity)}`}
+                      >
+                        {formatActivityDescription(activity)}
+                      </span>
+                    </Table.Cell>
+                    <Table.Cell>{activity.school}</Table.Cell>
+                    <Table.Cell>{formatDate(activity.date)}</Table.Cell>
+                    <Table.Cell>
+                      <Button icon={<Eye size={16} />} size="sm" variant="ghost">
+                        Voir
+                      </Button>
+                    </Table.Cell>
+                  </Table.Row>
+                ))
+              )}
+            </Table.Body>
+          </Table>
         </div>
       </div>
-    </section>
+    </div>
   );
 }

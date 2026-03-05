@@ -18,8 +18,6 @@ export interface AdminUser {
 export interface CreateAdminUserPayload {
   nom: string;
   prenom: string;
-  nom: string;
-  prenom: string;
   email: string;
   password: string;
   role: 'SUPER_ADMIN' | 'OWNER';
