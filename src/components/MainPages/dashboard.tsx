@@ -9,12 +9,9 @@ import {
   Users,
   Headset,
   RotateCcw,
-  ArrowUpRight,
-  ArrowDownRight,
 } from "lucide-react";
 import Button from "../Button";
-import { Eye } from "lucide-react";
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState } from "react";
 import Cookies from "js-cookie";
 import { API_BASE_URL } from "@/services/api";
 import { motion } from "framer-motion";
@@ -275,19 +272,7 @@ export default function DashboardPage() {
           );
         }
 
-        if (recentActivityRes.ok) {
-          const activityData = await recentActivityRes.json();
-          const activityArray: RecentActivityItem[] = Array.isArray(activityData)
-            ? activityData
-            : Array.isArray(activityData?.data)
-            ? activityData.data
-            : [];
-
-          setRecentActivity(activityArray);
-        } else {
-          setRecentActivity([]);
-          setActivityError("Impossible de charger l'activité récente.");
-        }
+        // Activity logs are now fetched via getLogs(5) in fetchRecentActivity
 
         // Traitement des tickets de support
         if (ticketsRes.ok) {
@@ -427,34 +412,7 @@ export default function DashboardPage() {
       {/* KPI Cards */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
         {stats.map((stat, index) => (
-          <div
-            key={index}
-            className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm hover:shadow-md transition-all"
-          >
-            <div className="mb-4 flex items-center justify-between">
-              <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
-                {stat.title}
-              </p>
-              <div className="rounded-lg bg-indigo-100 p-2.5 text-indigo-600">
-                {stat.icon}
-              </div>
-            </div>
-            <p className="text-3xl font-bold text-gray-900 mb-3">{stat.value}</p>
-            <div
-              className={`flex items-center gap-1 text-xs font-semibold ${
-                stat.trend === "up"
-                  ? "text-emerald-700"
-                  : "text-red-700"
-              }`}
-            >
-              {stat.trend === "up" ? (
-                <ArrowUpRight size={16} />
-              ) : (
-                <ArrowDownRight size={16} />
-              )}
-              {Math.abs(stat.change)}% vs dernier mois
-            </div>
-          </div>
+          <StatCard key={index} {...stat} />
         ))}
       </div>
 
@@ -483,7 +441,7 @@ export default function DashboardPage() {
             </Button>
           </div>
         </div>
-      </AnimatedDiv>
-    </section>
+      </div>
+    </div>
   );
 }

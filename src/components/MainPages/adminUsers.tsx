@@ -76,26 +76,6 @@ const formatDate = (dateString: string | undefined): string => {
   }
 };
 
-// Fonction pour récupérer le rôle depuis le token JWT
-const getUserRoleFromToken = (): string | null => {
-  const token = Cookies.get("token");
-  if (!token) return null;
-
-  try {
-    const payload = JSON.parse(atob(token.split(".")[1]));
-    return payload.role || null;
-  } catch {
-    return null;
-  }
-};
-
-// Fonction pour nettoyer le token
-const getCleanToken = (): string | null => {
-  const token = Cookies.get("token");
-  if (!token) return null;
-  return token.trim();
-};
-
 export default function AdminUsersPage() {
   const router = useRouter();
   const [users, setUsers] = useState<AdminUser[]>([]);
