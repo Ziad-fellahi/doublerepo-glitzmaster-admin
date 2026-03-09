@@ -31,6 +31,12 @@ export interface UpdateAdminUserPayload {
   status?: 'active' | 'inactive' | 'suspended';
 }
 
+export interface AdminUsersStats {
+  totalUsers: number;
+  ownerCount: number;
+  adminCount: number;
+}
+
 function normalizeRole(input: unknown): AdminUser['role'] {
   const rawValue = Array.isArray(input) ? input[0] : input;
   const stringValue = String(rawValue || '').trim();
@@ -183,6 +189,26 @@ export async function getAdminUsers(): Promise<AdminUser[]> {
   } catch (error) {
     console.error('Erreur lors de la récupération des utilisateurs admin:', error);
     throw error;
+  }
+}
+
+export async function getAdminUsersStats(): Promise<AdminUsersStats> {
+  try {
+    const response = await apiGet<any>('/api/admin/users/stats');
+    const data = response?.data || response || {};
+
+    return {
+      totalUsers: Number(data.totalUsers || 0),
+      ownerCount: Number(data.ownerCount || 0),
+      adminCount: Number(data.adminCount || 0),
+    };
+  } catch (error) {
+    console.error('Erreur lors de la récupération des statistiques admin:', error);
+    return {
+      totalUsers: 0,
+      ownerCount: 0,
+      adminCount: 0,
+    };
   }
 }
 

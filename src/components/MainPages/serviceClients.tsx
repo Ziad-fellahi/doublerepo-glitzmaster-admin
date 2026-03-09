@@ -10,6 +10,8 @@ interface ContactApiItem {
   _id: string;
   createdAt?: string;
   date?: string;
+  prenom?: string;
+  nom?: string;
   name?: string;
   fullName?: string;
   schoolName?: string;
@@ -29,6 +31,7 @@ interface ContactRow {
   id: string;
   date: string;
   sender: string;
+  clientName: string;
   email: string;
   phone: string;
   sujet: string;
@@ -92,6 +95,7 @@ export default function ServiceClientsPage() {
           contact.name ||
           (typeof contact.schoolId === "object" ? contact.schoolId?.name : contact.schoolId) ||
           "-",
+        clientName: `${contact.prenom || ''} ${contact.nom || ''}`.trim() || contact.email || contact.mail || "-",
         email: contact.email || contact.mail || "-",
         phone: contact.tel || contact.phone || contact.telephone || "-",
         sujet: contact.sujet || "-",
@@ -234,7 +238,7 @@ export default function ServiceClientsPage() {
             <thead className="border-b border-gray-200 bg-gray-50 sticky top-0">
               <tr>
                 <th className="w-20 text-left px-2 py-2.5 text-gray-700">Date</th>
-                <th className="w-32 text-left px-2 py-2.5 text-gray-700">Contact</th>
+                <th className="w-32 text-left px-2 py-2.5 text-gray-700">Client</th>
                 <th className="text-left px-2 py-2.5 text-gray-700">Sujet & Message</th>
                 <th className="w-24 text-center px-2 py-2.5 text-gray-700">Statut</th>
               </tr>
@@ -252,10 +256,13 @@ export default function ServiceClientsPage() {
                   <td className="w-20 px-2 py-2.5 text-gray-600">{contact.date}</td>
                   <td className="w-32 px-2 py-2.5 text-gray-600 align-top">
                     <div className="space-y-0.5">
-                      <div className="truncate" title={contact.email}>
+                      <div className="truncate font-medium text-gray-900" title={contact.clientName}>
+                        {contact.clientName}
+                      </div>
+                      <div className="truncate text-xs text-gray-500" title={contact.email}>
                         {contact.email}
                       </div>
-                      <div className="truncate" title={contact.phone}>
+                      <div className="truncate text-xs text-gray-500" title={contact.phone}>
                         {contact.phone}
                       </div>
                     </div>

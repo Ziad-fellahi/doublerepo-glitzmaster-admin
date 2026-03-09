@@ -67,6 +67,16 @@ const toLabel = (entityType: string) => {
   return entityType;
 };
 
+const getAuthorLabel = (log: ActivityLog) => {
+  const authorName = (log.authorName || "").trim();
+  if (authorName) return authorName;
+
+  const userName = (log.userName || "").trim();
+  if (userName) return userName;
+
+  return "";
+};
+
 export default function RecentActivityTable({
   logs,
   isLoading = false,
@@ -137,10 +147,10 @@ export default function RecentActivityTable({
                         {log.desc || "Action effectuee"}
                       </div>
 
-                      {showAuthor && (log.authorName || log.userName) && (
+                      {showAuthor && getAuthorLabel(log) && (
                         <div className="flex items-center gap-1.5 text-xs text-gray-500 mt-1">
                           <User size={12} className="text-gray-400" />
-                          <span>Par {log.authorName || log.userName}</span>
+                          <span>Par {getAuthorLabel(log)}</span>
                         </div>
                       )}
                     </div>

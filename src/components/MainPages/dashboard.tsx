@@ -432,6 +432,7 @@ export default function DashboardPage() {
             isLoading={isLoadingActivity}
             error={activityError}
             limit={5}
+            showAuthor
             emptyText="Aucune activité récente"
           />
 

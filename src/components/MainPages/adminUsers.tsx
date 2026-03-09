@@ -6,8 +6,8 @@ import Button from "../Button";
 import {
   Edit,
   Trash,
-  Shield,
   User,
+  Shield,
   Plus,
   Search,
   Download,
@@ -20,9 +20,12 @@ import Cookies from "js-cookie";
 import {
   getAdminUsers,
   deleteAdminUser,
+  getAdminUsersStats,
+  type AdminUsersStats,
   type AdminUser,
 } from "@/services/adminUsers";
 import { getCleanToken, getUserRoleFromToken } from "@/lib/tokenUtils";
+import UserStatsGrid from "@/components/UserStatsGrid";
 
 // Configuration de l'API avec fallback sécurisé
 const getApiUrl = (): string => {
@@ -43,14 +46,6 @@ const roleLabels: Record<string, string> = {
   admin: "Administrateur",
   moderator: "Modérateur",
   viewer: "Observateur",
-};
-
-const roleColors: Record<string, string> = {
-  SUPER_ADMIN: "bg-purple-100 text-purple-800",
-  OWNER: "bg-indigo-100 text-indigo-800",
-  admin: "bg-indigo-100 text-indigo-800",
-  moderator: "bg-blue-100 text-blue-800",
-  viewer: "bg-gray-100 text-gray-800",
 };
 
 const statusColors: Record<string, string> = {
@@ -76,9 +71,65 @@ const formatDate = (dateString: string | undefined): string => {
   }
 };
 
+const splitName = (fullName?: string) => {
+  const normalized = (fullName || "").trim();
+  if (!normalized) {
+    return { prenom: "-", nom: "-" };
+  }
+
+  const parts = normalized.split(" ").filter(Boolean);
+  const prenom = parts[0] || "-";
+  const nom = parts.slice(1).join(" ") || "-";
+
+  return { prenom, nom };
+};
+
+const getRoleIconConfig = (role?: string) => {
+  const normalizedRole = String(role || "")
+    .trim()
+    .toUpperCase();
+
+  const isAdminRole =
+    normalizedRole === "ADMIN" ||
+    normalizedRole === "ROLE_ADMIN" ||
+    normalizedRole.includes("ADMIN");
+
+  if (isAdminRole) {
+    return {
+      Icon: Shield,
+      className: "bg-orange-100 text-orange-700",
+    };
+  }
+
+  if (normalizedRole === "OWNER") {
+    return {
+      Icon: User,
+      className: "bg-purple-100 text-purple-700",
+    };
+  }
+
+  if (normalizedRole === "SUPER_ADMIN") {
+    return {
+      Icon: User,
+      className: "bg-purple-100 text-purple-700",
+    };
+  }
+
+  return {
+    Icon: User,
+    className: "bg-gray-100 text-gray-600",
+  };
+};
+
 export default function AdminUsersPage() {
   const router = useRouter();
   const [users, setUsers] = useState<AdminUser[]>([]);
+  const [stats, setStats] = useState<AdminUsersStats>({
+    totalUsers: 0,
+    ownerCount: 0,
+    adminCount: 0,
+  });
+  const [statsLoading, setStatsLoading] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -198,10 +249,21 @@ export default function AdminUsersPage() {
     }
   };
 
+  const fetchUserStats = async () => {
+    try {
+      setStatsLoading(true);
+      const nextStats = await getAdminUsersStats();
+      setStats(nextStats);
+    } finally {
+      setStatsLoading(false);
+    }
+  };
+
   // Charger les utilisateurs au montage du composant
   useEffect(() => {
     if (userRole === "SUPER_ADMIN") {
       fetchUsers();
+      fetchUserStats();
     }
   }, [userRole]);
 
@@ -592,6 +654,8 @@ export default function AdminUsersPage() {
         </div>
       </div>
 
+      <UserStatsGrid stats={stats} isLoading={statsLoading} />
+
       {/* Users Table */}
       <Table
         enableSelection={true}
@@ -610,9 +674,9 @@ export default function AdminUsersPage() {
         }
       >
         <Table.Head>
+          <Table.HeadCell>Prénom</Table.HeadCell>
           <Table.HeadCell>Nom</Table.HeadCell>
           <Table.HeadCell>Email</Table.HeadCell>
-          <Table.HeadCell>Rôle</Table.HeadCell>
           <Table.HeadCell>Statut</Table.HeadCell>
           {/* <Table.HeadCell>Dernière Connexion</Table.HeadCell> */}
           <Table.HeadCell>Créé le</Table.HeadCell>
@@ -641,6 +705,11 @@ export default function AdminUsersPage() {
             </Table.Row>
           ) : (
             filteredUsers.map((user, index) => (
+              (() => {
+                const { prenom, nom } = splitName(user.name);
+                const { Icon, className } = getRoleIconConfig(user.role);
+
+                return (
               <Table.Row 
                 key={user.id || `user-${index}`}
                 id={user.id}
@@ -649,26 +718,16 @@ export default function AdminUsersPage() {
               >
                 <Table.Cell>
                   <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 bg-indigo-100 rounded-full flex items-center justify-center">
-                      {user.role === "SUPER_ADMIN" ? (
-                        <Shield size={16} className="text-indigo-600" />
-                      ) : (
-                        <User size={16} className="text-indigo-600" />
-                      )}
-                    </div>
-                    <span className="font-medium">{user.name}</span>
+                    <span className={`inline-flex h-7 w-7 items-center justify-center rounded-md ${className}`}>
+                      <Icon size={14} />
+                    </span>
+                    <span className="font-medium">{prenom}</span>
                   </div>
                 </Table.Cell>
-                <Table.Cell>{user.email}</Table.Cell>
                 <Table.Cell>
-                  <span
-                    className={`px-2 py-1 text-xs font-medium rounded-full ${
-                      roleColors[user.role] || 'bg-gray-100 text-gray-800'
-                    }`}
-                  >
-                    {roleLabels[user.role] || user.role || 'Non défini'}
-                  </span>
+                  <span className="font-medium">{nom}</span>
                 </Table.Cell>
+                <Table.Cell>{user.email}</Table.Cell>
                 <Table.Cell>
                   <span
                     className={`px-2 py-1 text-xs font-medium rounded-full ${
@@ -730,6 +789,8 @@ export default function AdminUsersPage() {
                   </div>
                 </Table.Cell>
               </Table.Row>
+                );
+              })()
             ))
           )}
         </Table.Body>
