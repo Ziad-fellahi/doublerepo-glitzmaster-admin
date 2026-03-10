@@ -49,7 +49,7 @@ export default function ChangePasswordPage() {
       }
 
       try {
-        const response = await fetch(`${API_BASE_URL}/api/admin/users/${userId}`, {
+        const response = await fetch(`${API_BASE_URL}/admin/users/${userId}`, {
           headers: { Authorization: `Bearer ${token}` },
         });
 
@@ -77,7 +77,7 @@ export default function ChangePasswordPage() {
     if (!token) return;
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/admin/users/${userId}/password`, {
+      const response = await fetch(`${API_BASE_URL}/admin/users/${userId}/password`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
