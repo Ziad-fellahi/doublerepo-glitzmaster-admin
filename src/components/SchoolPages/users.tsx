@@ -23,7 +23,7 @@ export default function UsersPage() {
 
       try {
         const response = await fetch(
-          `process.env.next_public_api_url/users/school/${schoolId}`,
+          `${process.env.NEXT_PUBLIC_API_URL}/users/school/${schoolId}`,
           {
             headers: {
               Authorization: `Bearer ${token}`,

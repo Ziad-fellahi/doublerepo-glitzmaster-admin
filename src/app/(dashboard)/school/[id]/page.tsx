@@ -100,7 +100,7 @@ const schoolId = Array.isArray(params?.id) ? params.id[0] : params?.id;
 
     try {
       const response = await fetch(
-        `process.env.next_public_api_url/schools/${schoolId}/location`,
+        `${process.env.NEXT_PUBLIC_API_URL}/schools/${schoolId}/location`,
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -149,7 +149,7 @@ const schoolId = Array.isArray(params?.id) ? params.id[0] : params?.id;
       const action = isCurrentlyBlocked ? "débloquée" : "bloquée";
 
       const response = await fetch(
-        `process.env.next_public_api_url/schools/${schoolId}/${endpoint}`,
+        `${process.env.NEXT_PUBLIC_API_URL}/schools/${schoolId}/${endpoint}`,
         {
           method: "PATCH",
           headers: {
@@ -192,7 +192,7 @@ const schoolId = Array.isArray(params?.id) ? params.id[0] : params?.id;
       }
 
       try {
-        const response = await fetch(`process.env.next_public_api_url/schools/${schoolId}`, {
+        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/schools/${schoolId}`, {
           headers: {
             Authorization: `Bearer ${token}`,
           },

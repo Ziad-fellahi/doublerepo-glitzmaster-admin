@@ -47,7 +47,7 @@ export default function SchoolsPage() {
       }
 
       try {
-        const response = await fetch("process.env.next_public_api_url/schools", {
+        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/schools`, {
           headers: {
             "Authorization": `Bearer ${token}`
           }

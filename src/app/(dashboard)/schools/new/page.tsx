@@ -128,7 +128,7 @@ export default function CreateSchoolAdminPage() {
     if (!token) return;
 
     try {
-      const response = await fetch("process.env.next_public_api_url/admin/schools", {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/admin/schools`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify(values), // On envoie toutes les données au backend

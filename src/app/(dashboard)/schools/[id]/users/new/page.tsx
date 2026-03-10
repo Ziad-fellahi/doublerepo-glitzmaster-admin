@@ -42,7 +42,7 @@ export default function NewStaffPage() {
     }
 
     try {
-      const response = await fetch(`process.env.next_public_api_url/users/schools/${schoolId}/users`, {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/users/schools/${schoolId}/users`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
