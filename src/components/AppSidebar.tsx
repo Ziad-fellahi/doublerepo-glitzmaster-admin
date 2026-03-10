@@ -116,9 +116,9 @@ export function AppSidebar({ isSuperAdmin = true, ...props }: AppSidebarProps) {
 
   const menuItems = [
     { id: "dashboard", label: "Tableau de Bord", icon: LayoutDashboard, href: "/dashboard" },
+     { id: "statistique", label: "Statistique", icon: BarChart3, href: "/statistique" },
     { id: "schools", label: "Auto Écoles", icon: School, href: "/schools" },
     { id: "payments", label: "Paiments", icon: CreditCard, href: "/payments" },
-    { id: "statistique", label: "Statistique", icon: BarChart3, href: "/statistique" },
     { id: "leads", label: "Leads", icon: User, href: "/leads" },
     { id: "serviceClient", label: "Service Clients", icon: Headset, href: "/service-clients" },
     { id: "admin-code", label: "Code de la route", icon: BookA, href: "/admin-code" },

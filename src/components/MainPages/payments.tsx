@@ -3,9 +3,9 @@
 import TitleHeader from "../TitleHeader";
 import { Table } from "../Table";
 import Button from "../Button";
-import { Download, Search, TrendingUp, Clock, AlertCircle, FileText, Info, Phone, Mail, Check, Building2 } from "lucide-react";
+import YearSelector from "../YearSelector";
+import { Download, Search, TrendingUp, Clock, AlertCircle, FileText, Info, Phone, Mail, Check, Building2, X, Bell, Calendar } from "lucide-react";
 import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
 import Cookies from 'js-cookie';
 
 // Configuration de l'API avec fallback sécurisé
@@ -53,24 +53,30 @@ interface SchoolPaymentSummary {
   ownerId: OwnerInfo | null;
   totalPaidLifetime: number;
   currentMonthAmount: number;
-  lastPaymentStatus: "pending" | "paid" | "overdue";
+  lastPaymentStatus: "pending" | "paid" | "overdue" | "cancelled";
   lastPaymentDate: string | null;
   lastDueDate: string | null;
   pendingCount: number;
   paidCount: number;
   overdueCount: number;
+  cancelledCount: number;
 }
 
 export default function PaymentsPage() {
-  const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedFilter, setSelectedFilter] = useState<string>("all");
+  const [selectedYear, setSelectedYear] = useState<number>(2026);
   const [isLoading, setIsLoading] = useState(true);
   const [schools, setSchools] = useState<SchoolPaymentSummary[]>([]);
   const [rawPayments, setRawPayments] = useState<RawPayment[]>([]);
   const [userRole, setUserRole] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showOwnerInfo, setShowOwnerInfo] = useState<string | null>(null);
+  
+  // États pour la vue détails école (modal)
+  const [selectedSchoolId, setSelectedSchoolId] = useState<string | null>(null);
+  const [schoolPayments, setSchoolPayments] = useState<RawPayment[]>([]);
+  const [loadingSchoolDetails, setLoadingSchoolDetails] = useState(false);
 
   // Fonction pour récupérer le token proprement depuis les cookies
   const getCleanToken = () => {
@@ -78,10 +84,12 @@ export default function PaymentsPage() {
     return token ? token.trim() : '';
   };
 
-  const normalizeStatus = (status: string | undefined): "pending" | "paid" | "overdue" => {
-    const value = (status || "").toLowerCase();
-    if (value === "paid" || value === "payé") return "paid";
-    if (value === "overdue" || value === "en_retard" || value === "late") return "overdue";
+  const normalizeStatus = (status: string | undefined): "pending" | "paid" | "overdue" | "cancelled" => {
+    const value = (status || "").trim().toLowerCase();
+    if (value === "paid" || value === "payé" || value === "paye") return "paid";
+    if (value === "overdue" || value === "en_retard" || value === "en retard" || value === "late") return "overdue";
+    if (value === "cancelled" || value === "canceled" || value === "annulé" || value === "annule") return "cancelled";
+    if (value === "pending" || value === "en attente" || value === "en_attente") return "pending";
     return "pending";
   };
 
@@ -123,61 +131,6 @@ export default function PaymentsPage() {
     }
   }, []);
 
-  // Données mock pour le développement (en attendant l'API backend)
-  const getMockData = (): SchoolPaymentSummary[] => [
-    {
-      schoolId: "1",
-      schoolName: "Auto-École Permis Plus",
-      ownerId: {
-        _id: "owner1",
-        prenom: "Jean",
-        nom: "Dupont",
-        tel: "0612345678",
-        ownedSchools: ["1", "4"],
-      },
-      totalPaidLifetime: 15600,
-      currentMonthAmount: 1200,
-      lastPaymentStatus: "paid",
-      lastPaymentDate: "2026-02-15",
-      lastDueDate: "2026-02-10",
-      pendingCount: 0,
-      paidCount: 12,
-      overdueCount: 0,
-    },
-    {
-      schoolId: "2",
-      schoolName: "Conduite Rapide Paris",
-      ownerId: {
-        _id: "owner2",
-        prenom: "Marie",
-        nom: "Martin",
-        tel: "0687654321",
-        ownedSchools: ["2"],
-      },
-      totalPaidLifetime: 8400,
-      currentMonthAmount: 800,
-      lastPaymentStatus: "pending",
-      lastPaymentDate: null,
-      lastDueDate: "2026-03-05",
-      pendingCount: 1,
-      paidCount: 7,
-      overdueCount: 0,
-    },
-    {
-      schoolId: "3",
-      schoolName: "École de Conduite Lyon",
-      ownerId: null, // Cas où le propriétaire est inconnu
-      totalPaidLifetime: 3200,
-      currentMonthAmount: 600,
-      lastPaymentStatus: "overdue",
-      lastPaymentDate: null,
-      lastDueDate: "2026-02-01",
-      pendingCount: 0,
-      paidCount: 4,
-      overdueCount: 2,
-    },
-  ];
-
   // Fetch des paiements puis agrégation côté frontend par école
   const fetchSchoolsSummary = async () => {
     try {
@@ -201,7 +154,7 @@ export default function PaymentsPage() {
         return;
       }
 
-      const response = await fetch(`${API_BASE_URL}/api/payments/all`, {
+      const response = await fetch(`${API_BASE_URL}/api/payments?year=${selectedYear}`, {
         method: "GET",
         headers: {
           "Content-Type": "application/json",
@@ -282,6 +235,7 @@ export default function PaymentsPage() {
             pendingCount: 0,
             paidCount: 0,
             overdueCount: 0,
+            cancelledCount: 0,
           });
         }
 
@@ -299,6 +253,7 @@ export default function PaymentsPage() {
         if (status === "paid") summary.paidCount += 1;
         if (status === "pending") summary.pendingCount += 1;
         if (status === "overdue") summary.overdueCount += 1;
+        if (status === "cancelled") summary.cancelledCount += 1;
 
         const currentTimestamp = summary.lastDueDate ? new Date(summary.lastDueDate).getTime() : 0;
         const nextTimestamp = dueDate ? new Date(dueDate).getTime() : 0;
@@ -325,14 +280,143 @@ export default function PaymentsPage() {
     }
   };
 
+  // Fonction pour afficher les détails d'une école (tous les paiements, groupés par année)
+  const handleViewSchoolDetails = async (schoolId: string) => {
+    setSelectedSchoolId(schoolId);
+    setLoadingSchoolDetails(true);
+    
+    try {
+      const token = getCleanToken();
+      // Fetch TOUS les paiements de l'école (sans filtre année)
+      const response = await fetch(`${API_BASE_URL}/api/payments?schoolId=${schoolId}`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error('Erreur lors du chargement des détails');
+      }
+
+      const data = await response.json();
+      console.log(`📚 Détails école ${schoolId}:`, data);
+      setSchoolPayments(data);
+    } catch (error) {
+      console.error('Erreur chargement détails école:', error);
+      setError('Impossible de charger les détails de l\'école');
+    } finally {
+      setLoadingSchoolDetails(false);
+    }
+  };
+
+  // Fonction pour marquer un paiement comme payé
+  const handleMarkAsPaid = async (paymentId: string) => {
+    const token = getCleanToken();
+
+    if (!token) {
+      setError("Non autorisé. Veuillez vous connecter.");
+      return;
+    }
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/payments/${paymentId}/pay`, {
+        method: "PATCH",
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error('Erreur lors du marquage comme payé');
+      }
+
+      const updatedPayment = await response.json();
+      
+      // Mise à jour locale des paiements de l'école
+      setSchoolPayments((prev) =>
+        prev.map((p) => (p._id === paymentId ? updatedPayment : p))
+      );
+
+      // Refresh la liste des écoles pour mettre à jour les totaux
+      await fetchSchoolsSummary();
+      
+      console.log("✅ Paiement marqué comme payé:", updatedPayment);
+    } catch (error) {
+      console.error('Erreur marquage paiement:', error);
+      setError('Impossible de marquer comme payé');
+    }
+  };
+
+  const handleUpdatePaymentStatus = async (
+    paymentId: string,
+    newStatus: "paid" | "pending" | "overdue" | "cancelled"
+  ) => {
+    const token = getCleanToken();
+
+    if (!token) {
+      setError("Non autorisé. Veuillez vous connecter.");
+      return;
+    }
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/payments/${paymentId}/status`, {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ status: newStatus }),
+      });
+
+      if (!response.ok) {
+        throw new Error("Erreur lors de la mise à jour du statut");
+      }
+
+      const updatedPayment = await response.json();
+
+      setSchoolPayments((prev) =>
+        prev.map((p) => (p._id === paymentId ? updatedPayment : p))
+      );
+
+      await fetchSchoolsSummary();
+    } catch (error) {
+      console.error("Erreur changement statut:", error);
+      setError("Impossible de modifier le statut du paiement");
+    }
+  };
+
+  // Fonction pour relancer un paiement
+  const handleRemind = async (paymentId: string) => {
+    const token = getCleanToken();
+
+    if (!token) {
+      setError("Non autorisé. Veuillez vous connecter.");
+      return;
+    }
+
+    try {
+      // Note: En production, ceci devrait envoyer une notification/email
+      // Pour l'instant, on log juste l'action
+      console.log("🔔 Relance envoyée pour le paiement:", paymentId);
+      
+      // Optionnel: Mettre à jour le statut si nécessaire
+      // (par exemple, passer de 'pending' à 'overdue' si la date est dépassée)
+      
+      // Feedback visuel pour l'utilisateur
+      // Note: Vous pourriez intégrer une bibliothèque de toast/notification ici
+      alert("Relance envoyée avec succès !");
+      
+    } catch (error) {
+      console.error('Erreur relance paiement:', error);
+      setError('Impossible d\'envoyer la relance');
+    }
+  };
+
   useEffect(() => {
     fetchSchoolsSummary();
-  }, []);
-
-  // Navigation vers la page de l'historique des paiements d'une école
-  const handleViewSchoolDetails = (schoolId: string) => {
-    router.push(`/payment-history/${schoolId}`);
-  };
+  }, [selectedYear]);
 
   // --- CALCULS DU DASHBOARD (basé sur les paiements bruts) ---
   const totalSchoolsCount = new Set(
@@ -382,12 +466,14 @@ export default function PaymentsPage() {
     paid: "Payé",
     pending: "En attente",
     overdue: "En retard",
+    cancelled: "Annulé",
   };
 
   const statusColors: Record<string, string> = {
     paid: "bg-green-100 text-green-800",
     pending: "bg-yellow-100 text-yellow-800",
     overdue: "bg-red-100 text-red-800",
+    cancelled: "bg-gray-100 text-gray-700",
   };
 
   // Fonction utilitaire pour obtenir les styles dynamiques du statut (lecture seule)
@@ -402,6 +488,8 @@ export default function PaymentsPage() {
       return "bg-yellow-100 text-yellow-800 border-yellow-300";
     } else if (normalizedStatus === "overdue" || normalizedStatus === "en retard") {
       return "bg-red-100 text-red-800 border-red-300";
+    } else if (normalizedStatus === "cancelled" || normalizedStatus === "annulé" || normalizedStatus === "annule") {
+      return "bg-gray-100 text-gray-700 border-gray-300";
     }
     
     return "bg-gray-100 text-gray-800 border-gray-300";
@@ -413,6 +501,7 @@ export default function PaymentsPage() {
       paid: "Payé",
       pending: "En attente",
       overdue: "En retard",
+      cancelled: "Annulé",
     };
     
     const normalizedStatus = status?.toLowerCase();
@@ -431,6 +520,13 @@ export default function PaymentsPage() {
           En attente
         </span>
       );
+    } else if (normalizedStatus === "cancelled" || normalizedStatus === "annulé" || normalizedStatus === "annule") {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-full bg-gray-100 text-gray-700 border border-gray-300">
+          <AlertCircle size={14} />
+          Annulé
+        </span>
+      );
     }
     
     return (
@@ -444,7 +540,11 @@ export default function PaymentsPage() {
   const filteredSchools = schools.filter((school) => {
     const matchesSearch = school.schoolName.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesFilter =
-      selectedFilter === "all" || school.lastPaymentStatus === selectedFilter;
+      selectedFilter === "all" ||
+      (selectedFilter === "paid" && school.paidCount > 0) ||
+      (selectedFilter === "pending" && school.pendingCount > 0) ||
+      (selectedFilter === "overdue" && school.overdueCount > 0) ||
+      (selectedFilter === "cancelled" && school.cancelledCount > 0);
     return matchesSearch && matchesFilter;
   });
 
@@ -468,9 +568,15 @@ export default function PaymentsPage() {
             title="Liste des paiements"
             subtitle="Gérez vos paiements avec notre plateforme"
           />
-          <Button icon={<Download size={16} />} variant="secondary" size="md">
-            Exporter
-          </Button>
+          <div className="flex items-center gap-3 lg:ml-auto self-center lg:self-auto">
+            <YearSelector 
+              selectedYear={selectedYear} 
+              onYearChange={setSelectedYear}
+            />
+            <Button icon={<Download size={16} />} variant="secondary" size="md">
+              Exporter
+            </Button>
+          </div>
         </div>
 
         {/* --- MESSAGE D'ERREUR --- */}
@@ -537,7 +643,7 @@ export default function PaymentsPage() {
             />
           </div>
           <div className="flex gap-2">
-            {["all", "paid", "pending", "overdue"].map((key) => (
+            {["all", "paid", "pending", "overdue", "cancelled"].map((key) => (
               <Button
                 key={key}
                 size="sm"
@@ -675,6 +781,12 @@ export default function PaymentsPage() {
                           En retard : {school.overdueCount}
                         </span>
                       )}
+                      {school.cancelledCount > 0 && (
+                        <span className="inline-flex items-center w-fit gap-1.5 px-2.5 py-1 text-xs font-bold rounded-full bg-gray-100 text-gray-700 border border-gray-300">
+                          <AlertCircle size={12} />
+                          Annulés : {school.cancelledCount}
+                        </span>
+                      )}
                       
                     </div>
                   </Table.Cell>
@@ -696,6 +808,158 @@ export default function PaymentsPage() {
           </Table>
         )}
       </section>
+
+      {/* Modal détails école - Tous les paiements groupés par année */}
+      {selectedSchoolId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => setSelectedSchoolId(null)}>
+          <div className="bg-white rounded-xl shadow-2xl max-w-5xl w-full max-h-[90vh] overflow-hidden" onClick={(e) => e.stopPropagation()}>
+            <div className="p-6 border-b border-gray-200 flex items-center justify-between bg-gradient-to-r from-violet-50 to-purple-50">
+              <div>
+                <h2 className="text-2xl font-bold text-gray-900">Historique des paiements</h2>
+                <p className="text-sm text-gray-600 mt-1">
+                  {schools.find(s => s.schoolId === selectedSchoolId)?.schoolName || 'Auto-École'}
+                </p>
+              </div>
+              <button 
+                onClick={() => setSelectedSchoolId(null)}
+                className="p-2 hover:bg-white/50 rounded-lg transition-colors"
+              >
+                <X size={24} className="text-gray-600" />
+              </button>
+            </div>
+
+            <div className="p-6 overflow-y-auto max-h-[calc(90vh-100px)]">
+              {loadingSchoolDetails ? (
+                <div className="flex justify-center items-center py-12">
+                  <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-violet-600"></div>
+                </div>
+              ) : schoolPayments.length === 0 ? (
+                <div className="text-center py-12 text-gray-500">
+                  <FileText size={48} className="mx-auto mb-4 opacity-50" />
+                  <p>Aucun paiement trouvé pour cette école</p>
+                </div>
+              ) : (
+                (() => {
+                  // Grouper les paiements par année
+                  const paymentsByYear = schoolPayments.reduce((acc, payment) => {
+                    const dueDate = payment.dueDate;
+                    if (!dueDate) return acc; // Ignorer les paiements sans date d'échéance
+                    const year = new Date(dueDate).getFullYear();
+                    if (!acc[year]) acc[year] = [];
+                    acc[year].push(payment);
+                    return acc;
+                  }, {} as Record<number, RawPayment[]>);
+
+                  // Trier les années en ordre décroissant
+                  const sortedYears = Object.keys(paymentsByYear).map(Number).sort((a, b) => b - a);
+
+                  return (
+                    <div className="space-y-6">
+                      {sortedYears.map(year => (
+                        <div key={year} className="space-y-3">
+                          <div className="bg-violet-100 text-violet-800 px-4 py-2 rounded-lg font-bold text-lg flex items-center gap-2">
+                            <Calendar size={20} />
+                            Année {year}
+                            <span className="ml-auto text-sm font-normal">
+                              {paymentsByYear[year].length} paiement{paymentsByYear[year].length > 1 ? 's' : ''}
+                            </span>
+                          </div>
+
+                          <div className="space-y-2">
+                            {paymentsByYear[year].map(payment => (
+                              <div 
+                                key={payment._id} 
+                                className="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow bg-white"
+                              >
+                                <div className="flex items-center justify-between">
+                                  <div className="flex-1">
+                                    <div className="flex items-center gap-3 mb-2">
+                                      {getStatusBadge(payment.status)}
+                                      <span className="text-sm text-gray-600">
+                                        Échéance: {payment.dueDate ? new Date(payment.dueDate).toLocaleDateString('fr-FR') : 'N/A'}
+                                      </span>
+                                    </div>
+                                    <p className="text-2xl font-bold text-gray-900">{payment.amount} €</p>
+                                    {payment.paidDate && (
+                                      <p className="text-xs text-green-600 mt-1">
+                                        Payé le {new Date(payment.paidDate).toLocaleDateString('fr-FR')}
+                                      </p>
+                                    )}
+                                  </div>
+
+                                  <div className="flex gap-2">
+                                    <select
+                                      value={normalizeStatus(payment.status)}
+                                      onChange={(e) =>
+                                        handleUpdatePaymentStatus(
+                                          payment._id,
+                                          e.target.value as "paid" | "pending" | "overdue" | "cancelled"
+                                        )
+                                      }
+                                      className="rounded-md border border-gray-200 bg-white px-2 py-1 text-xs font-medium text-gray-700 outline-none focus:ring-2 focus:ring-indigo-500"
+                                    >
+                                      <option value="paid">Payé</option>
+                                      <option value="pending">En attente</option>
+                                      <option value="overdue">En retard</option>
+                                      <option value="cancelled">Annulé</option>
+                                    </select>
+                                    {normalizeStatus(payment.status) === 'pending' && (
+                                      <>
+                                        <Button
+                                          size="sm"
+                                          variant="primary"
+                                          onClick={() => handleMarkAsPaid(payment._id)}
+                                          className="bg-green-600 hover:bg-green-700"
+                                        >
+                                          <Check size={14} className="mr-1" />
+                                          Marquer payé
+                                        </Button>
+                                        <Button
+                                          size="sm"
+                                          variant="secondary"
+                                          onClick={() => handleRemind(payment._id)}
+                                        >
+                                          <Bell size={14} className="mr-1" />
+                                          Relancer
+                                        </Button>
+                                      </>
+                                    )}
+                                    {normalizeStatus(payment.status) === 'overdue' && (
+                                      <>
+                                        <Button
+                                          size="sm"
+                                          variant="primary"
+                                          onClick={() => handleMarkAsPaid(payment._id)}
+                                          className="bg-green-600 hover:bg-green-700"
+                                        >
+                                          <Check size={14} className="mr-1" />
+                                          Marquer payé
+                                        </Button>
+                                        <Button
+                                          size="sm"
+                                          variant="danger"
+                                          onClick={() => handleRemind(payment._id)}
+                                        >
+                                          <AlertCircle size={14} className="mr-1" />
+                                          Relancer
+                                        </Button>
+                                      </>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -31,7 +31,6 @@ export default function MapModal({
 
     // Charger le CSS de Leaflet côté client
     if (typeof window !== "undefined") {
-      import("leaflet/dist/leaflet.css");
       const L = require("leaflet");
 
       // Initialiser la carte

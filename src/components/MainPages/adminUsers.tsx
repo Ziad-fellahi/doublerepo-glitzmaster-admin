@@ -50,8 +50,24 @@ const roleLabels: Record<string, string> = {
 
 const statusColors: Record<string, string> = {
   active: "bg-green-100 text-green-800",
-  inactive: "bg-gray-100 text-gray-800",
-  suspended: "bg-red-100 text-red-800",
+  unpaid: "bg-red-100 text-red-800",
+  pending: "bg-gray-100 text-gray-800",
+};
+
+const normalizeComputedStatus = (
+  status?: string,
+): "active" | "unpaid" | "pending" => {
+  const normalized = String(status || "")
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
+  if (["actif", "active"].includes(normalized)) return "active";
+  if (["impaye", "unpaid"].includes(normalized)) return "unpaid";
+  if (["en attente", "en_attente", "pending"].includes(normalized)) return "pending";
+
+  return "pending";
 };
 
 // Function to format ISO date to YYYY-MM-DD HH:mm:ss
@@ -232,7 +248,7 @@ export default function AdminUsersPage() {
           name: fullName,
           email: user.email || "Non renseigné",
           role: user.role || "viewer",
-          status: user.status || "inactive",
+          status: normalizeComputedStatus(user.status),
           lastLogin: user.lastLogin ? new Date(user.lastLogin).toLocaleString("fr-FR") : "Jamais",
           createdAt: user.createdAt ? new Date(user.createdAt).toLocaleDateString("fr-FR") : "Inconnue",
           // Ne PAS inclure: token, password, __v, ou autres données sensibles
@@ -407,9 +423,9 @@ export default function AdminUsersPage() {
       statut:
         user.status === "active"
           ? "Actif"
-          : user.status === "inactive"
-          ? "Inactif"
-          : "Suspendu",
+          : user.status === "unpaid"
+          ? "Impayé"
+          : "En Attente",
       // derniereConnexion: user.lastLogin || "",
       creeLe: formatDate(user.createdAt) || "",
     }));
@@ -470,9 +486,9 @@ export default function AdminUsersPage() {
             <td>${
               user.status === "active"
                 ? "Actif"
-                : user.status === "inactive"
-                ? "Inactif"
-                : "Suspendu"
+                : user.status === "unpaid"
+                ? "Impayé"
+                : "En Attente"
             }</td>
             <!-- <td>${user.lastLogin || ""}</td> -->
             <td>${formatDate(user.createdAt) || ""}</td>
@@ -736,9 +752,9 @@ export default function AdminUsersPage() {
                   >
                     {user.status === "active"
                       ? "Actif"
-                      : user.status === "inactive"
-                      ? "Inactif"
-                      : "Suspendu"}
+                      : user.status === "unpaid"
+                      ? "Impayé"
+                      : "En Attente"}
                   </span>
                 </Table.Cell>
                 {/* <Table.Cell>{user.lastLogin}</Table.Cell> */}

@@ -349,16 +349,16 @@ export default function AdminUserDetailPage({ userId }: AdminUserDetailPageProps
                     className={`inline-block px-3 py-1 rounded-full text-xs font-semibold ${
                       user.status === "active"
                         ? "bg-green-100 text-green-800"
-                        : user.status === "inactive"
-                        ? "bg-gray-100 text-gray-800"
-                        : "bg-red-100 text-red-800"
+                        : user.status === "unpaid"
+                        ? "bg-red-100 text-red-800"
+                        : "bg-gray-100 text-gray-800"
                     }`}
                   >
                     {user.status === "active"
                       ? "Actif"
-                      : user.status === "inactive"
-                      ? "Inactif"
-                      : "Suspendu"}
+                      : user.status === "unpaid"
+                      ? "Impayé"
+                      : "En Attente"}
                   </span>
                 </div>
               </div>

@@ -10,7 +10,7 @@ export interface AdminUser {
   name: string;
   email: string;
   role: 'SUPER_ADMIN' | 'OWNER';
-  status: 'active' | 'inactive' | 'suspended';
+  status: 'active' | 'unpaid' | 'pending';
   lastLogin: string;
   createdAt: string;
 }
@@ -28,7 +28,8 @@ export interface UpdateAdminUserPayload {
   nom?: string;
   email?: string;
   role?: 'SUPER_ADMIN' | 'OWNER';
-  status?: 'active' | 'inactive' | 'suspended';
+  status?: 'active' | 'unpaid' | 'pending';
+  subscriptionStatus?: 'active' | 'unpaid';
 }
 
 export interface AdminUsersStats {
@@ -63,10 +64,10 @@ function normalizeStatus(input: unknown): AdminUser['status'] {
     .replace(/-+/g, '_');
 
   if (['active', 'actif', 'enabled'].includes(value)) return 'active';
-  if (['inactive', 'inactif', 'disabled'].includes(value)) return 'inactive';
-  if (['suspended', 'suspendu', 'banned'].includes(value)) return 'suspended';
+  if (['unpaid', 'impaye', 'impayé'].includes(value)) return 'unpaid';
+  if (['pending', 'en_attente', 'en attente'].includes(value)) return 'pending';
 
-  return 'active';
+  return 'pending';
 }
 
 function toSafeString(value: unknown, fallback = ''): string {
@@ -143,14 +144,18 @@ function toApiUpdatePayload(
     updatePayload.role = payload.role; // Envoyer tel quel
   }
 
-  // Le backend accepte status: 'ACTIF' | 'INACTIF' | 'SUSPENDU' selon UpdateAdminUserDto
+  // Le backend accepte status: 'Actif' | 'Impayé' | 'En Attente' selon UpdateAdminUserDto
   if (payload.status !== undefined) {
     const statusMap: Record<string, string> = {
-      active: 'ACTIF',
-      inactive: 'INACTIF',
-      suspended: 'SUSPENDU',
+      active: 'Actif',
+      unpaid: 'Impayé',
+      pending: 'En Attente',
     };
     updatePayload.status = statusMap[payload.status] || payload.status;
+  }
+
+  if (payload.subscriptionStatus !== undefined) {
+    updatePayload.subscriptionStatus = payload.subscriptionStatus;
   }
 
   console.log('✅ toApiUpdatePayload - INPUT:', JSON.stringify(payload, null, 2));
@@ -288,18 +293,18 @@ export async function deleteAdminUser(id: string): Promise<void> {
 }
 
 /**
- * Change le statut d'un utilisateur (actif, inactif, suspendu)
+ * Change le statut d'un utilisateur (actif, impayé, en attente)
  * Envoie UNIQUEMENT le statut pour éviter les conflits backend
  */
 export async function changeAdminUserStatus(
   id: string,
-  status: 'active' | 'inactive' | 'suspended'
+  status: 'active' | 'unpaid' | 'pending'
 ): Promise<AdminUser> {
   try {
     const statusMap: Record<string, string> = {
-      active: 'ACTIVE',
-      inactive: 'INACTIVE',
-      suspended: 'SUSPENDED',
+      active: 'Actif',
+      unpaid: 'Impayé',
+      pending: 'En Attente',
     };
     const apiStatus = statusMap[status] || status;
     const updatedUser = await apiPatch<any>(

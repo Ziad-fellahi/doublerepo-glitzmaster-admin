@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Outfit } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
+import 'leaflet/dist/leaflet.css';
 
 const outfit = Outfit({
   variable: "--font-app",

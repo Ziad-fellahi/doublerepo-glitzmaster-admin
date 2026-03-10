@@ -23,8 +23,8 @@ const roleOptions: Array<{ value: AdminUser["role"]; label: string }> = [
 
 const statusOptions: Array<{ value: AdminUser["status"]; label: string }> = [
   { value: "active", label: "Actif" },
-  { value: "inactive", label: "Inactif" },
-  { value: "suspended", label: "Suspendu" },
+  { value: "unpaid", label: "Impayé" },
+  { value: "pending", label: "En Attente" },
 ];
 
 export default function AdminUserEditPage({ userId }: AdminUserEditPageProps) {
