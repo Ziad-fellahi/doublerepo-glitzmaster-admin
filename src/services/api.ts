@@ -129,11 +129,17 @@ export async function apiGet<T>(endpoint: string): Promise<T> {
 /**
  * Fonction générique pour les appels POST
  */
+/**
+ * Fonction générique pour les appels POST
+ */
 export async function apiPost<T>(endpoint: string, data: unknown): Promise<T> {
   try {
-    console.log(`📤 POST ${endpoint}`, { payload: data });
-    console.log(`   Champs du payload:`, Object.keys(data as object).join(', '));
-    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    // On utilise resolveApiUrl pour être sûr que l'URL est bien formée
+    const url = resolveApiUrl(endpoint); 
+    
+    console.log(`📤 POST ${url}`, { payload: data });
+
+    const response = await fetch(url, {
       method: 'POST',
       headers: getHeaders(),
       body: JSON.stringify(data),
