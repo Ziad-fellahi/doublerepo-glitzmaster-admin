@@ -129,7 +129,7 @@ export default function SchoolPaymentDetailsPage() {
         console.error("Token d'authentification non trouvé");
         return;
       }
-
+      
       const response = await fetch(`${API_BASE_URL}/api/payments/all`, {
         method: "GET",
         headers: {

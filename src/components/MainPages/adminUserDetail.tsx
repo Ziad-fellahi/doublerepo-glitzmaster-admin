@@ -9,6 +9,7 @@ import {
   getAdminUserById,
   type AdminUser,
 } from "@/services/adminUsers";
+import { API_BASE_URL } from "@/services/api";
 import Cookies from "js-cookie";
 
 interface AdminUserDetailPageProps {
@@ -47,7 +48,7 @@ export default function AdminUserDetailPage({ userId }: AdminUserDetailPageProps
         const userData = await getAdminUserById(userId);
         
         // Essayer de récupérer les écoles associées (optionnel)
-        const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+
         let schoolsData: (UserSchool | string)[] = [];
         
         // Initialiser les champs supplémentaires
