@@ -79,7 +79,7 @@ export default function CreateSchoolAdminPage() {
         setIsLoadingOwners(true);
         const token = Cookies.get("token");
         try {
-          const res = await fetch(`${API_BASE_URL}/api/admin/users`, {
+          const res = await fetch(`${API_BASE_URL}/admin/users`, {
             headers: { Authorization: `Bearer ${token}` }
           });
           const payload = await res.json();
@@ -128,7 +128,7 @@ export default function CreateSchoolAdminPage() {
     if (!token) return;
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/admin/schools`, {
+      const response = await fetch(`${API_BASE_URL}/admin/schools`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify(values), // On envoie toutes les données au backend

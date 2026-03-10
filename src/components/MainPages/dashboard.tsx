@@ -156,22 +156,22 @@ export default function DashboardPage() {
 
       try {
         const [schoolsRes, paymentsRes, recentActivityRes, ticketsRes] = await Promise.all([
-          fetch(`${API_BASE_URL}/api/schools`, {
+          fetch(`${API_BASE_URL}/schools`, {
             headers: {
               Authorization: `Bearer ${token}`,
             },
           }),
-          fetch(`${API_BASE_URL}/api/payments/all`, {
+          fetch(`${API_BASE_URL}/payments/all`, {
             headers: {
               Authorization: `Bearer ${token}`,
             },
           }),
-          fetch(`${API_BASE_URL}/api/dashboard/recent-activity?limit=10`, {
+          fetch(`${API_BASE_URL}/dashboard/recent-activity?limit=10`, {
             headers: {
               Authorization: `Bearer ${token}`,
             },
           }),
-          fetch(`${API_BASE_URL}/api/contact`, {
+          fetch(`${API_BASE_URL}/contact`, {
             headers: {
               Authorization: `Bearer ${token}`,
             },

@@ -52,7 +52,7 @@ export default function EditStaffPage() {
       }
 
       try {
-        const response = await fetch(`${API_BASE_URL}/api/admin/users/${userId}`, {
+        const response = await fetch(`${API_BASE_URL}/admin/users/${userId}`, {
           headers: { Authorization: `Bearer ${token}` },
         });
 
@@ -88,7 +88,7 @@ export default function EditStaffPage() {
     if (!token) return;
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/admin/users/${userId}`, {
+      const response = await fetch(`${API_BASE_URL}/admin/users/${userId}`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",

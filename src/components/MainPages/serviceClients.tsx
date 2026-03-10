@@ -77,7 +77,7 @@ export default function ServiceClientsPage() {
         return;
       }
 
-      const result = await api.get<any>("/api/contact");
+      const result = await api.get<any>("/contact");
       const payload: any = result;
       const source: ContactApiItem[] = Array.isArray(payload)
         ? payload
@@ -126,7 +126,7 @@ export default function ServiceClientsPage() {
       }
 
       const newStatus = currentStatus === "pending" ? "resolved" : "pending";
-      const patchUrl = `/api/contact/${id}/status`;
+      const patchUrl = `/contact/${id}/status`;
       
       console.log("🔄 URL de PATCH construite:", patchUrl);
       console.log("🔄 Passage du statut de", currentStatus, "à", newStatus);

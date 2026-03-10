@@ -53,7 +53,7 @@ export default function UserCard({ user, schoolId }: UserCardProps) {
     }
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/admin/users/${user._id}`, {
+      const response = await fetch(`${API_BASE_URL}/admin/users/${user._id}`, {
         method: "DELETE",
         headers: {
           Authorization: `Bearer ${token}`,

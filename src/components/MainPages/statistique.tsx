@@ -132,7 +132,7 @@ export default function StatistiquePage() {
       }
 
       try {
-        const response = await fetch(`${API_BASE_URL}/api/payments/all`, {
+        const response = await fetch(`${API_BASE_URL}/payments/all`, {
           headers: {
             Authorization: `Bearer ${token}`,
           },

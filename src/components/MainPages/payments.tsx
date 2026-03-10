@@ -154,7 +154,7 @@ export default function PaymentsPage() {
         return;
       }
 
-      const response = await fetch(`${API_BASE_URL}/api/payments?year=${selectedYear}`, {
+      const response = await fetch(`${API_BASE_URL}/payments?year=${selectedYear}`, {
         method: "GET",
         headers: {
           "Content-Type": "application/json",
@@ -288,7 +288,7 @@ export default function PaymentsPage() {
     try {
       const token = getCleanToken();
       // Fetch TOUS les paiements de l'école (sans filtre année)
-      const response = await fetch(`${API_BASE_URL}/api/payments?schoolId=${schoolId}`, {
+      const response = await fetch(`${API_BASE_URL}/payments?schoolId=${schoolId}`, {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
@@ -320,7 +320,7 @@ export default function PaymentsPage() {
     }
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/payments/${paymentId}/pay`, {
+      const response = await fetch(`${API_BASE_URL}/payments/${paymentId}/pay`, {
         method: "PATCH",
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -361,7 +361,7 @@ export default function PaymentsPage() {
     }
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/payments/${paymentId}/status`, {
+      const response = await fetch(`${API_BASE_URL}/payments/${paymentId}/status`, {
         method: "PATCH",
         headers: {
           Authorization: `Bearer ${token}`,

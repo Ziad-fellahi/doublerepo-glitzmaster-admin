@@ -130,7 +130,7 @@ export default function SchoolPaymentDetailsPage() {
         return;
       }
       
-      const response = await fetch(`${API_BASE_URL}/api/payments/all`, {
+      const response = await fetch(`${API_BASE_URL}/payments/all`, {
         method: "GET",
         headers: {
           "Content-Type": "application/json",
@@ -232,7 +232,7 @@ export default function SchoolPaymentDetailsPage() {
         return;
       }
 
-      const response = await fetch(`${API_BASE_URL}/api/payments/${paymentId}/status`, {
+      const response = await fetch(`${API_BASE_URL}/payments/${paymentId}/status`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
@@ -267,7 +267,7 @@ export default function SchoolPaymentDetailsPage() {
         return;
       }
 
-      const response = await fetch(`${API_BASE_URL}/api/payments/${paymentId}/pdf`, {
+      const response = await fetch(`${API_BASE_URL}/payments/${paymentId}/pdf`, {
         method: "GET",
         headers: {
           "Authorization": `Bearer ${cleanToken}`,

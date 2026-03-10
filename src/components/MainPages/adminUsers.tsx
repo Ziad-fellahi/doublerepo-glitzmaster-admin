@@ -187,7 +187,7 @@ export default function AdminUsersPage() {
         throw new Error("Token d'authentification non trouvé");
       }
 
-      const response = await fetch(`${API_BASE_URL}/api/admin/users`, {
+      const response = await fetch(`${API_BASE_URL}/admin/users`, {
         method: "GET",
         headers: {
           "Content-Type": "application/json",
@@ -307,7 +307,7 @@ export default function AdminUsersPage() {
           throw new Error("Token d'authentification non trouvé");
         }
 
-        const response = await fetch(`${API_BASE_URL}/api/admin/users/${userId}`, {
+        const response = await fetch(`${API_BASE_URL}/admin/users/${userId}`, {
           method: "DELETE",
           headers: {
             "Content-Type": "application/json",
@@ -363,7 +363,7 @@ export default function AdminUsersPage() {
 
         for (const userId of selectedUsers) {
           try {
-            const response = await fetch(`${API_BASE_URL}/api/admin/users/${userId}`, {
+            const response = await fetch(`${API_BASE_URL}/admin/users/${userId}`, {
               method: "DELETE",
               headers: {
                 "Content-Type": "application/json",

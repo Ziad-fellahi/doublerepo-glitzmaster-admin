@@ -56,7 +56,7 @@ export default function PaymentsTable() {
         throw new Error("Token d'authentification non trouvé");
       }
 
-      const response = await fetch(`${API_BASE_URL}/api/payments/all`, {
+      const response = await fetch(`${API_BASE_URL}/payments/all`, {
         method: "GET",
         headers: {
           "Content-Type": "application/json",
@@ -100,7 +100,7 @@ export default function PaymentsTable() {
         throw new Error("Token d'authentification non trouvé");
       }
 
-      const response = await fetch(`${API_BASE_URL}/api/payments/${paymentId}/pay`, {
+      const response = await fetch(`${API_BASE_URL}/payments/${paymentId}/pay`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",

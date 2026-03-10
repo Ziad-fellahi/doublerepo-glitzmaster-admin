@@ -63,7 +63,7 @@ export function AppSidebar({ isSuperAdmin = true, ...props }: AppSidebarProps) {
   // Fonction pour récupérer le nombre de messages en attente
   const fetchPendingCount = async () => {
     try {
-      const result = await api.get<any>("/api/contact/count/pending");
+      const result = await api.get<any>("/contact/count/pending");
       
       // Gère différents formats de réponse
       const count = typeof result === "number" 
@@ -134,7 +134,7 @@ export function AppSidebar({ isSuperAdmin = true, ...props }: AppSidebarProps) {
 
     try {
       if (token && API_BASE_URL) {
-        await fetch(`${API_BASE_URL}/api/auth/logout`, {
+        await fetch(`${API_BASE_URL}/auth/logout`, {
           method: "POST",
           headers: { "Authorization": `Bearer ${token}` },
         });

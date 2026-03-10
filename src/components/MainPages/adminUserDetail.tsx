@@ -59,7 +59,7 @@ export default function AdminUserDetailPage({ userId }: AdminUserDetailPageProps
         // Récupérer les données complètes depuis l'endpoint utilisateur pour avoir nom, prenom, tel, et écoles
         try {
           const userRes = await fetch(
-            `${API_BASE_URL}/api/admin/users/${userId}`,
+            `${API_BASE_URL}/admin/users/${userId}`,
             {
               headers: {
                 Authorization: `Bearer ${token}`,
@@ -89,7 +89,7 @@ export default function AdminUserDetailPage({ userId }: AdminUserDetailPageProps
         if (!schoolsData || schoolsData.length === 0) {
           try {
             const schoolsRes = await fetch(
-              `${API_BASE_URL}/api/admin/users/${userId}/schools`,
+              `${API_BASE_URL}/admin/users/${userId}/schools`,
               {
                 headers: {
                   Authorization: `Bearer ${token}`,
@@ -134,7 +134,7 @@ export default function AdminUserDetailPage({ userId }: AdminUserDetailPageProps
         if (schoolIds.length > 0) {
           try {
             const allSchoolsRes = await fetch(
-              `${API_BASE_URL}/api/admin/schools`,
+              `${API_BASE_URL}/admin/schools`,
               {
                 headers: {
                   Authorization: `Bearer ${token}`,
