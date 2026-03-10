@@ -6,7 +6,7 @@ import dynamic from "next/dynamic";
 const MapComponent = dynamic(() => import("./MapComponent"), { 
   ssr: false,
   loading: () => (
-    <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100">
+    <div className="w-full h-full flex items-center justify-center bg-linear-to-br from-slate-50 to-slate-100">
       <div className="flex flex-col items-center gap-3">
         <Loader2 className="animate-spin text-indigo-600" size={40} />
         <p className="text-slate-600 font-medium">Chargement de la carte...</p>
@@ -52,7 +52,7 @@ export default function MapModalClient({
     <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="bg-gradient-to-r from-indigo-600 to-indigo-700 px-8 py-6 flex items-start justify-between">
+        <div className="bg-linear-to-r from-indigo-600 to-indigo-700 px-8 py-6 flex items-start justify-between">
           <div className="flex-1">
             <div className="flex items-center gap-2 mb-2">
               <MapPin className="text-white" size={20} />
@@ -62,7 +62,7 @@ export default function MapModalClient({
           </div>
           <button
             onClick={onClose}
-            className="text-white hover:bg-indigo-800 rounded-lg p-2 transition-colors flex-shrink-0"
+            className="text-white hover:bg-indigo-800 rounded-lg p-2 transition-colors shrink-0"
           >
             <X size={24} />
           </button>
