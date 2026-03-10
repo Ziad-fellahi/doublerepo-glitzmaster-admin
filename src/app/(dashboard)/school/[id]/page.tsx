@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import Cookies from "js-cookie";
 import UsersPage from "@/components/SchoolPages/users";
 import PaymentsPage from "@/components/SchoolPages/payments";
+import MapModalClient from "@/components/SchoolPages/MapModalClient";
 
 interface TabItem {
   id: string;
@@ -61,6 +62,9 @@ const schoolId = Array.isArray(params?.id) ? params.id[0] : params?.id;
   const [isLoading, setIsLoading] = useState(true);
   const [isBlockingLoading, setIsBlockingLoading] = useState(false);
   const [activeTab, setActiveTab] = useState("paiements"); // Typo corrigée
+  const [showMapModal, setShowMapModal] = useState(false);
+  const [mapCoordinates, setMapCoordinates] = useState({ latitude: 0, longitude: 0 });
+  const [isLoadingMap, setIsLoadingMap] = useState(false);
 
   const tabs: TabItem[] = [
     {
@@ -77,6 +81,50 @@ const schoolId = Array.isArray(params?.id) ? params.id[0] : params?.id;
 
   const handleTabClick = (tab: string) => {
     setActiveTab(tab);
+  };
+
+  const handleViewOnMap = async () => {
+    const token = Cookies.get("token");
+
+    if (!token) {
+      toast.error("Non autorisé", { description: "Veuillez vous connecter." });
+      return;
+    }
+
+    if (!schoolId) {
+      toast.error("Erreur", { description: "Identifiant d'école manquant." });
+      return;
+    }
+
+    setIsLoadingMap(true);
+
+    try {
+      const response = await fetch(
+        `http://localhost:4000/api/schools/${schoolId}/location`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      if (!response.ok) {
+        toast.error("Erreur", { description: "Impossible de charger la localisation." });
+        return;
+      }
+
+      const data = await response.json();
+      setMapCoordinates({
+        latitude: data.coordinates.latitude,
+        longitude: data.coordinates.longitude,
+      });
+      setShowMapModal(true);
+    } catch (error) {
+      console.error("Erreur lors de la récupération de la localisation:", error);
+      toast.error("Erreur réseau", { description: "Le serveur est injoignable." });
+    } finally {
+      setIsLoadingMap(false);
+    }
   };
 
   const handleBlockSchool = async () => {
@@ -255,8 +303,8 @@ const schoolId = Array.isArray(params?.id) ? params.id[0] : params?.id;
         <Button size="sm" icon={<User size={16} />} onClick={() => window.location.href = `/schools/${schoolId}/users/new`} variant="primary">
           Ajouter un utilisateur
         </Button>
-        <Button size="sm" icon={<MapPin size={16} />}>
-          Voir sur la carte
+        <Button size="sm" icon={<MapPin size={16} />} onClick={handleViewOnMap} disabled={isLoadingMap}>
+          {isLoadingMap ? "Chargement..." : "Voir sur la carte"}
         </Button>
       </div>
 
@@ -288,6 +336,19 @@ const schoolId = Array.isArray(params?.id) ? params.id[0] : params?.id;
         {activeTab === "users" && <UsersPage />}
         {activeTab === "paiements" && <PaymentsPage />}
       </div>
+
+      <MapModalClient
+        isOpen={showMapModal}
+        onClose={() => setShowMapModal(false)}
+        schoolName={school?.name || ""}
+        latitude={mapCoordinates.latitude}
+        longitude={mapCoordinates.longitude}
+        address={
+          school
+            ? `${school.adresse}, ${school.code_postal} ${school.ville}`
+            : ""
+        }
+      />
     </main>
   );
 }
