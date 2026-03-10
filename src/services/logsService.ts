@@ -29,7 +29,7 @@ export interface ActivityLog {
 export async function getLogs(limit?: number): Promise<ActivityLog[]> {
   try {
     const query = typeof limit === 'number' && limit > 0 ? `?limit=${Math.floor(limit)}` : '';
-    const response = await api.get<ActivityLog[]>(`/api/logs${query}`);
+    const response = await api.get<ActivityLog[]>(`/logs${query}`);
     return Array.isArray(response) ? response : [];
   } catch (error) {
     console.error('Erreur lors de la récupération des logs:', error);

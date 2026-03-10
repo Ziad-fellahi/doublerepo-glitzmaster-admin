@@ -57,7 +57,7 @@ export async function requestPasswordReset(email: string): Promise<ForgotPasswor
     });
 
     const response = await apiPost<ForgotPasswordResponse>(
-      '/api/auth/forgot-password',
+      '/auth/forgot-password',
       payload
     );
 
@@ -94,7 +94,7 @@ export async function confirmPasswordReset(
     });
 
     const response = await apiPost<ResetPasswordResponse>(
-      '/api/auth/reset-password',
+      '/auth/reset-password',
       payload
     );
 

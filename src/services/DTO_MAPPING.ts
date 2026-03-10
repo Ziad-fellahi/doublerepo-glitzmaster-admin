@@ -36,7 +36,7 @@ export interface ForgotPasswordDtoMapping {
   // ✅ ENDPOINT API
   api: {
     method: 'POST',
-    endpoint: '/api/auth/forgot-password',
+    endpoint: '/auth/forgot-password',
     function: 'requestPasswordReset(email: string)'
   },
 
@@ -77,7 +77,7 @@ export interface ConfirmResetPasswordDataMapping {
   // ✅ ENDPOINT API
   api: {
     method: 'POST (ou PATCH selon implémentation)',
-    endpoint: '/api/auth/reset-password',
+    endpoint: '/auth/reset-password',
     function: 'confirmPasswordReset(token: string, password: string)'
   },
 
@@ -107,7 +107,7 @@ export interface ChangePasswordDataMapping {
     example: { password: 'NewPassword123!' }
   },
   api: {
-    endpoint: '/api/admin/users/{userId}/password',
+    endpoint: '/admin/users/{userId}/password',
     method: 'PATCH'
   },
   validation: {

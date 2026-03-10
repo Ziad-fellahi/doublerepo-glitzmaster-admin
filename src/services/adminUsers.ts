@@ -186,7 +186,7 @@ function toApiCreatePayload(
  */
 export async function getAdminUsers(): Promise<AdminUser[]> {
   try {
-    const response = await apiGet<any>('/api/admin/users');
+    const response = await apiGet<any>('/admin/users');
     // Mapper _id de MongoDB vers id
     const users = Array.isArray(response) ? response : response?.data || [];
 
@@ -199,7 +199,7 @@ export async function getAdminUsers(): Promise<AdminUser[]> {
 
 export async function getAdminUsersStats(): Promise<AdminUsersStats> {
   try {
-    const response = await apiGet<any>('/api/admin/users/stats');
+    const response = await apiGet<any>('/admin/users/stats');
     const data = response?.data || response || {};
 
     return {
@@ -222,7 +222,7 @@ export async function getAdminUsersStats(): Promise<AdminUsersStats> {
  */
 export async function getAdminUserById(id: string): Promise<AdminUser> {
   try {
-    const user = await apiGet<any>(`/api/admin/users/${id}`);
+    const user = await apiGet<any>(`/admin/users/${id}`);
     return mapAdminUser(user);
   } catch (error) {
     console.error(`Erreur lors de la récupération de l'utilisateur admin ${id}:`, error);
@@ -247,7 +247,7 @@ export async function createAdminUser(payload: CreateAdminUserPayload): Promise<
       ...createPayload,
       password: '***',
     });
-    const newUser = await apiPost<any>('/api/admin/users', createPayload);
+    const newUser = await apiPost<any>('/admin/users', createPayload);
     return mapAdminUser(newUser);
   } catch (error) {
     console.error('Erreur lors de la création d\'un utilisateur admin:', error);
@@ -270,7 +270,7 @@ export async function updateAdminUser(
     console.log('🟢 Vérification: has field "nom"?', 'nom' in updatePayload);
     console.log('🟢 Vérification: has field "prenom"?', 'prenom' in updatePayload);
     const updatedUser = await apiPatch<any>(
-      `/api/admin/users/${id}`,
+      `/admin/users/${id}`,
       updatePayload
     );
     return mapAdminUser(updatedUser);
@@ -285,7 +285,7 @@ export async function updateAdminUser(
  */
 export async function deleteAdminUser(id: string): Promise<void> {
   try {
-    await apiDelete<void>(`/api/admin/users/${id}`);
+    await apiDelete<void>(`/admin/users/${id}`);
   } catch (error) {
     console.error(`Erreur lors de la suppression de l'utilisateur admin ${id}:`, error);
     throw error;
@@ -308,7 +308,7 @@ export async function changeAdminUserStatus(
     };
     const apiStatus = statusMap[status] || status;
     const updatedUser = await apiPatch<any>(
-      `/api/admin/users/${id}`,
+      `/admin/users/${id}`,
       { status: apiStatus }
     );
     return mapAdminUser(updatedUser);
@@ -331,7 +331,7 @@ export async function changeAdminUserRole(
     // Le backend accepte EXACTEMENT: SUPER_ADMIN ou OWNER (avec ou sans underscore)
     console.log('🔄 CHANGE ROLE: Envoi du rôle -', { id, role });
     const updatedUser = await apiPatch<any>(
-      `/api/admin/users/${id}`,
+      `/admin/users/${id}`,
       { role } // role: 'SUPER_ADMIN' ou 'OWNER'
     );
     console.log('✅ CHANGE ROLE: Succès -', updatedUser);
