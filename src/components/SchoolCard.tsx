@@ -76,7 +76,7 @@ export default function SchoolCard({ school, onBlockChange }: SchoolCardProps) {
       const action = isCurrentlyBlocked ? "débloquée" : "bloquée";
 
       const response = await fetch(
-        `http://localhost:4000/api/schools/${school._id}/${endpoint}`,
+        `process.env.next_public_api_url/schools/${school._id}/${endpoint}`,
         {
           method: "PATCH",
           headers: {

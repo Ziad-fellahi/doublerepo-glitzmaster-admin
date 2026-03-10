@@ -46,7 +46,7 @@ export default function EditSchoolPage() {
       }
 
       try {
-        const response = await fetch(`http://localhost:4000/api/schools/${schoolId}`, {
+        const response = await fetch(`process.env.next_public_api_url/schools/${schoolId}`, {
           headers: { Authorization: `Bearer ${token}` },
         });
 
@@ -85,7 +85,7 @@ export default function EditSchoolPage() {
 
     try {
       // On utilise PATCH (ou PUT selon ce que tu as défini dans ton SchoolsController)
-      const response = await fetch(`http://localhost:4000/api/schools/${schoolId}`, {
+      const response = await fetch(`process.env.next_public_api_url/schools/${schoolId}`, {
         method: "PATCH", 
         headers: {
           "Content-Type": "application/json",

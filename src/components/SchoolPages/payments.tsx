@@ -72,7 +72,7 @@ export default function PaymentsPage() {
 
       try {
         const response = await fetch(
-          `http://localhost:4000/api/payments/school/${schoolId}`,
+          `process.env.next_public_api_url/payments/school/${schoolId}`,
           {
             headers: {
               Authorization: `Bearer ${token}`,
@@ -120,7 +120,7 @@ export default function PaymentsPage() {
 
     try {
       const response = await fetch(
-        `http://localhost:4000/api/payments/${paymentId}/pay`,
+        `process.env.next_public_api_url/payments/${paymentId}/pay`,
         {
           method: "PATCH",
           headers: {
