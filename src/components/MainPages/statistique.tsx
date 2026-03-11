@@ -14,6 +14,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import TitleHeader from "../TitleHeader";
+import AnimatedCounter from "../AnimatedCounter";
 import { Bar, Line, Doughnut } from "react-chartjs-2";
 import {
   Chart as ChartJS,
@@ -52,7 +53,7 @@ interface RawPayment {
 
 interface StatsCardProps {
   title: string;
-  value: string;
+  value: React.ReactNode;
   hint: string;
   positive?: boolean;
   icon: React.ReactNode;
@@ -445,14 +446,14 @@ export default function StatistiquePage() {
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
             <StatsCard
               title="Encaissement du mois"
-              value={currencyFormatter.format(stats.currentPaid)}
+              value={<AnimatedCounter value={stats.currentPaid} suffix=" €" />}
               hint={`${revenueIsPositive ? "+" : ""}${stats.revenueDiffPercent}% vs dernier mois`}
               positive={revenueIsPositive}
               icon={<CircleDollarSign className="h-5 w-5" />}
             />
             <StatsCard
               title="Paiements validés"
-              value={stats.paidCount.toString()}
+              value={<AnimatedCounter value={stats.paidCount} />}
               hint={`${stats.paidCount} opérations`}
               positive={true}
               icon={<CheckCircle2 className="h-5 w-5" />}
@@ -460,7 +461,7 @@ export default function StatistiquePage() {
             />
             <StatsCard
               title="En attente (mois)"
-              value={currencyFormatter.format(stats.pendingCurrent)}
+              value={<AnimatedCounter value={stats.pendingCurrent} suffix=" €" />}
               hint={`${stats.pendingCount} paiements`}
               positive={false}
               icon={<Clock3 className="h-5 w-5" />}
@@ -468,7 +469,7 @@ export default function StatistiquePage() {
             />
             <StatsCard
               title="En retard (risque)"
-              value={currencyFormatter.format(stats.overdueCurrent)}
+              value={<AnimatedCounter value={stats.overdueCurrent} suffix=" €" />}
               hint={`${stats.overdueCount} à risque`}
               positive={false}
               icon={<TriangleAlert className="h-5 w-5" />}
@@ -535,7 +536,7 @@ export default function StatistiquePage() {
               Revenus estimés
             </p>
             <p className="text-3xl font-bold text-indigo-900 mb-1">
-              {currencyFormatter.format(stats.totalPaid || 0)}
+              <AnimatedCounter value={stats.totalPaid || 0} suffix=" €" />
             </p>
             <p className="text-xs text-indigo-600">Ce mois</p>
           </div>
@@ -546,7 +547,7 @@ export default function StatistiquePage() {
               Tickets en cours
             </p>
             <p className="text-3xl font-bold text-amber-900 mb-1">
-              {stats.pendingCount || 0}
+              <AnimatedCounter value={stats.pendingCount || 0} />
             </p>
             <p className="text-xs text-amber-600">Support actif</p>
           </div>
@@ -557,7 +558,10 @@ export default function StatistiquePage() {
               Taux completion
             </p>
             <p className="text-3xl font-bold text-emerald-900 mb-1">
-              {((stats.paidCount / (stats.paidCount + stats.pendingCount + stats.overdueCount)) * 100).toFixed(0)}%
+              <AnimatedCounter
+                value={stats.paidCount + stats.pendingCount + stats.overdueCount > 0 ? (stats.paidCount / (stats.paidCount + stats.pendingCount + stats.overdueCount)) * 100 : 0}
+                suffix="%"
+              />
             </p>
             <p className="text-xs text-emerald-600">Croissance/mois</p>
           </div>
