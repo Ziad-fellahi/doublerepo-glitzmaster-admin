@@ -4,7 +4,7 @@ import TitleHeader from "../TitleHeader";
 import { Table } from "../Table";
 import Button from "../Button";
 import YearSelector from "../YearSelector";
-import { Download, Search, TrendingUp, Clock, AlertCircle, FileText, Info, Phone, Mail, Check, Building2, X, Bell, Calendar } from "lucide-react";
+import { Download, Search, TrendingUp, Clock, AlertCircle, FileText, Info, Phone, Mail, Check, Building2, X, Calendar, ChevronDown, Pencil, Loader2 } from "lucide-react";
 import { useState, useEffect } from "react";
 import Cookies from 'js-cookie';
 
@@ -35,15 +35,22 @@ interface RawPayment {
     ownerId?: OwnerInfo | string; // Le propriétaire peut être peuplé ou juste un ID
   };
   ownerId?: OwnerInfo | string; // Peut être directement sur le payment aussi
+  lastPayment?: {
+    _id?: string;
+    amount?: number;
+    status?: string;
+    createdAt?: string;
+  };
 }
 
 // Interface pour les informations du propriétaire
 interface OwnerInfo {
   _id: string;
-  prenom: string;
-  nom: string;
-  tel: string;
-  ownedSchools: string[]; // Array d'IDs d'écoles
+  prenom?: string;
+  nom?: string;
+  tel?: string;
+  email?: string;
+  ownedSchools?: string[]; // Array d'IDs d'écoles
 }
 
 // Interface pour le résumé des paiements par école
@@ -52,7 +59,7 @@ interface SchoolPaymentSummary {
   schoolName: string;
   ownerId: OwnerInfo | null;
   totalPaidLifetime: number;
-  currentMonthAmount: number;
+  currentAmount: number;
   lastPaymentStatus: "pending" | "paid" | "overdue" | "cancelled";
   lastPaymentDate: string | null;
   lastDueDate: string | null;
@@ -77,6 +84,8 @@ export default function PaymentsPage() {
   const [selectedSchoolId, setSelectedSchoolId] = useState<string | null>(null);
   const [schoolPayments, setSchoolPayments] = useState<RawPayment[]>([]);
   const [loadingSchoolDetails, setLoadingSchoolDetails] = useState(false);
+  const [editingPaymentId, setEditingPaymentId] = useState<string | null>(null);
+  const [updatingPaymentId, setUpdatingPaymentId] = useState<string | null>(null);
 
   // Fonction pour récupérer le token proprement depuis les cookies
   const getCleanToken = () => {
@@ -88,9 +97,22 @@ export default function PaymentsPage() {
     const value = (status || "").trim().toLowerCase();
     if (value === "paid" || value === "payé" || value === "paye") return "paid";
     if (value === "overdue" || value === "en_retard" || value === "en retard" || value === "late") return "overdue";
-    if (value === "cancelled" || value === "canceled" || value === "annulé" || value === "annule") return "cancelled";
+    if (value === "cancelled" || value === "canceled" || value === "annulé" || value === "annule" || value === "rejected" || value === "refuse" || value === "refusé") return "cancelled";
     if (value === "pending" || value === "en attente" || value === "en_attente") return "pending";
     return "pending";
+  };
+
+  const getEditableStatusClass = (status: "pending" | "paid" | "overdue") => {
+    if (status === "paid") {
+      return "bg-green-50 text-green-700";
+    }
+    if (status === "pending") {
+      return "bg-orange-50 text-orange-700";
+    }
+    if (status === "overdue") {
+      return "bg-red-50 text-red-700";
+    }
+    return "bg-white text-slate-600";
   };
 
   // Fonction pour décoder le JWT et extraire le rôle
@@ -187,8 +209,6 @@ export default function PaymentsPage() {
         : [];
 
       const groups = new Map<string, SchoolPaymentSummary>();
-      const now = new Date();
-
       rawPayments.forEach((payment) => {
         const schoolRef = payment.schoolId;
         const schoolId = typeof schoolRef === "string" ? schoolRef : schoolRef?._id;
@@ -216,11 +236,7 @@ export default function PaymentsPage() {
         const status = normalizeStatus(payment.status);
         const paidDate = payment.paidDate || null;
         const dueDate = payment.dueDate || payment.createdAt || null;
-        const referenceDate = dueDate ? new Date(dueDate) : null;
-        const isCurrentMonth =
-          referenceDate &&
-          referenceDate.getMonth() === now.getMonth() &&
-          referenceDate.getFullYear() === now.getFullYear();
+        const lastPaymentAmount = Number(payment.lastPayment?.amount || 0);
 
         if (!groups.has(schoolId)) {
           groups.set(schoolId, {
@@ -228,7 +244,7 @@ export default function PaymentsPage() {
             schoolName,
             ownerId: ownerInfo, // Utiliser les infos extraites
             totalPaidLifetime: 0,
-            currentMonthAmount: 0,
+            currentAmount: lastPaymentAmount,
             lastPaymentStatus: "pending",
             lastPaymentDate: null,
             lastDueDate: null,
@@ -246,9 +262,7 @@ export default function PaymentsPage() {
           summary.totalPaidLifetime += amount;
         }
 
-        if (isCurrentMonth) {
-          summary.currentMonthAmount += amount;
-        }
+        summary.currentAmount = lastPaymentAmount;
 
         if (status === "paid") summary.paidCount += 1;
         if (status === "pending") summary.pendingCount += 1;
@@ -310,48 +324,9 @@ export default function PaymentsPage() {
     }
   };
 
-  // Fonction pour marquer un paiement comme payé
-  const handleMarkAsPaid = async (paymentId: string) => {
-    const token = getCleanToken();
-
-    if (!token) {
-      setError("Non autorisé. Veuillez vous connecter.");
-      return;
-    }
-
-    try {
-      const response = await fetch(`${API_BASE_URL}/payments/${paymentId}/pay`, {
-        method: "PATCH",
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error('Erreur lors du marquage comme payé');
-      }
-
-      const updatedPayment = await response.json();
-      
-      // Mise à jour locale des paiements de l'école
-      setSchoolPayments((prev) =>
-        prev.map((p) => (p._id === paymentId ? updatedPayment : p))
-      );
-
-      // Refresh la liste des écoles pour mettre à jour les totaux
-      await fetchSchoolsSummary();
-      
-      console.log("✅ Paiement marqué comme payé:", updatedPayment);
-    } catch (error) {
-      console.error('Erreur marquage paiement:', error);
-      setError('Impossible de marquer comme payé');
-    }
-  };
-
   const handleUpdatePaymentStatus = async (
     paymentId: string,
-    newStatus: "paid" | "pending" | "overdue" | "cancelled"
+    newStatus: "paid" | "pending" | "overdue"
   ) => {
     const token = getCleanToken();
 
@@ -361,6 +336,7 @@ export default function PaymentsPage() {
     }
 
     try {
+      setUpdatingPaymentId(paymentId);
       const response = await fetch(`${API_BASE_URL}/payments/${paymentId}/status`, {
         method: "PATCH",
         headers: {
@@ -384,33 +360,8 @@ export default function PaymentsPage() {
     } catch (error) {
       console.error("Erreur changement statut:", error);
       setError("Impossible de modifier le statut du paiement");
-    }
-  };
-
-  // Fonction pour relancer un paiement
-  const handleRemind = async (paymentId: string) => {
-    const token = getCleanToken();
-
-    if (!token) {
-      setError("Non autorisé. Veuillez vous connecter.");
-      return;
-    }
-
-    try {
-      // Note: En production, ceci devrait envoyer une notification/email
-      // Pour l'instant, on log juste l'action
-      console.log("🔔 Relance envoyée pour le paiement:", paymentId);
-      
-      // Optionnel: Mettre à jour le statut si nécessaire
-      // (par exemple, passer de 'pending' à 'overdue' si la date est dépassée)
-      
-      // Feedback visuel pour l'utilisateur
-      // Note: Vous pourriez intégrer une bibliothèque de toast/notification ici
-      alert("Relance envoyée avec succès !");
-      
-    } catch (error) {
-      console.error('Erreur relance paiement:', error);
-      setError('Impossible d\'envoyer la relance');
+    } finally {
+      setUpdatingPaymentId(null);
     }
   };
 
@@ -429,25 +380,36 @@ export default function PaymentsPage() {
   ).size;
 
   const stats = {
-    totalPaid: rawPayments
-      .filter(p => {
-        const status = normalizeStatus(p.status);
-        return status === "paid";
-      })
-      .reduce((sum, p) => {
-        const amount = Number(p.amount) || 0;
-        return sum + amount;
-      }, 0),
-    totalPending: rawPayments
-      .filter(p => {
-        const status = normalizeStatus(p.status);
-        return status === "pending";
-      })
-      .reduce((sum, p) => {
-        const amount = Number(p.amount) || 0;
-        return sum + amount;
-      }, 0),
-    overdueCount: rawPayments.filter(p => normalizeStatus(p.status) === "overdue").length
+    paid: rawPayments
+      .filter((p) => normalizeStatus(p.status) === "paid")
+      .reduce(
+        (acc, p) => {
+          acc.total += Number(p.amount) || 0;
+          acc.count += 1;
+          return acc;
+        },
+        { total: 0, count: 0 }
+      ),
+    pending: rawPayments
+      .filter((p) => normalizeStatus(p.status) === "pending")
+      .reduce(
+        (acc, p) => {
+          acc.total += Number(p.amount) || 0;
+          acc.count += 1;
+          return acc;
+        },
+        { total: 0, count: 0 }
+      ),
+    overdue: rawPayments
+      .filter((p) => normalizeStatus(p.status) === "overdue")
+      .reduce(
+        (acc, p) => {
+          acc.total += Number(p.amount) || 0;
+          acc.count += 1;
+          return acc;
+        },
+        { total: 0, count: 0 }
+      ),
   };
 
   // Debug: Log pour vérifier les données
@@ -488,7 +450,7 @@ export default function PaymentsPage() {
       return "bg-yellow-100 text-yellow-800 border-yellow-300";
     } else if (normalizedStatus === "overdue" || normalizedStatus === "en retard") {
       return "bg-red-100 text-red-800 border-red-300";
-    } else if (normalizedStatus === "cancelled" || normalizedStatus === "annulé" || normalizedStatus === "annule") {
+    } else if (normalizedStatus === "cancelled" || normalizedStatus === "annulé" || normalizedStatus === "annule" || normalizedStatus === "rejected" || normalizedStatus === "refuse" || normalizedStatus === "refusé") {
       return "bg-gray-100 text-gray-700 border-gray-300";
     }
     
@@ -520,7 +482,7 @@ export default function PaymentsPage() {
           En attente
         </span>
       );
-    } else if (normalizedStatus === "cancelled" || normalizedStatus === "annulé" || normalizedStatus === "annule") {
+    } else if (normalizedStatus === "cancelled" || normalizedStatus === "annulé" || normalizedStatus === "annule" || normalizedStatus === "rejected" || normalizedStatus === "refuse" || normalizedStatus === "refusé") {
       return (
         <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-full bg-gray-100 text-gray-700 border border-gray-300">
           <AlertCircle size={14} />
@@ -543,8 +505,7 @@ export default function PaymentsPage() {
       selectedFilter === "all" ||
       (selectedFilter === "paid" && school.paidCount > 0) ||
       (selectedFilter === "pending" && school.pendingCount > 0) ||
-      (selectedFilter === "overdue" && school.overdueCount > 0) ||
-      (selectedFilter === "cancelled" && school.cancelledCount > 0);
+      (selectedFilter === "overdue" && school.overdueCount > 0);
     return matchesSearch && matchesFilter;
   });
 
@@ -566,16 +527,13 @@ export default function PaymentsPage() {
         <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
           <TitleHeader
             title="Liste des paiements"
-            subtitle="Gérez vos paiements avec notre plateforme"
+            subtitle="Gérez les paiements "
           />
           <div className="flex items-center gap-3 lg:ml-auto self-center lg:self-auto">
             <YearSelector 
               selectedYear={selectedYear} 
               onYearChange={setSelectedYear}
             />
-            <Button icon={<Download size={16} />} variant="secondary" size="md">
-              Exporter
-            </Button>
           </div>
         </div>
 
@@ -605,8 +563,9 @@ export default function PaymentsPage() {
             <div className="p-2 bg-white rounded-lg text-green-600 shadow-sm"><TrendingUp size={20}/></div>
             <div>
               <p className="text-xs text-green-700 font-bold uppercase">Encaissé</p>
-              <p className="text-xl font-black text-green-900">
-                {isLoading ? "..." : `${Math.round(stats.totalPaid || 0)} €`}
+              <p className="text-xl font-black text-green-900 flex items-baseline gap-1.5">
+                <span>{isLoading ? "..." : `${Math.round(stats.paid.total || 0)} €`}</span>
+                <span className="text-sm font-medium opacity-70">({isLoading ? "..." : stats.paid.count})</span>
               </p>
             </div>
           </div>
@@ -614,8 +573,9 @@ export default function PaymentsPage() {
             <div className="p-2 bg-white rounded-lg text-yellow-600 shadow-sm"><Clock size={20}/></div>
             <div>
               <p className="text-xs text-yellow-700 font-bold uppercase">En attente</p>
-              <p className="text-xl font-black text-yellow-900">
-                {isLoading ? "..." : `${Math.round(stats.totalPending || 0)} €`}
+              <p className="text-xl font-black text-yellow-900 flex items-baseline gap-1.5">
+                <span>{isLoading ? "..." : `${Math.round(stats.pending.total || 0)} €`}</span>
+                <span className="text-sm font-medium opacity-70">({isLoading ? "..." : stats.pending.count})</span>
               </p>
             </div>
           </div>
@@ -623,8 +583,9 @@ export default function PaymentsPage() {
             <div className="p-2 bg-white rounded-lg text-red-600 shadow-sm"><AlertCircle size={20}/></div>
             <div>
               <p className="text-xs text-red-700 font-bold uppercase">En retard</p>
-              <p className="text-xl font-black text-red-900">
-                {isLoading ? "..." : stats.overdueCount || 0}
+              <p className="text-xl font-black text-red-900 flex items-baseline gap-1.5">
+                <span>{isLoading ? "..." : `${Math.round(stats.overdue.total || 0)} €`}</span>
+                <span className="text-sm font-medium opacity-70">({isLoading ? "..." : stats.overdue.count})</span>
               </p>
             </div>
           </div>
@@ -638,12 +599,12 @@ export default function PaymentsPage() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Rechercher..."
+              placeholder="Rechercher une Auto-école..."
               className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none"
             />
           </div>
           <div className="flex gap-2">
-            {["all", "paid", "pending", "overdue", "cancelled"].map((key) => (
+            {["all", "paid", "pending", "overdue"].map((key) => (
               <Button
                 key={key}
                 size="sm"
@@ -702,15 +663,19 @@ export default function PaymentsPage() {
                           >
                             <Info size={16} className="text-indigo-500 group-hover:text-indigo-700" />
                           </button>
-                          {showOwnerInfo === school.schoolId && school.ownerId && (
+                          {showOwnerInfo === school.schoolId && (
                             <>
                               {/* Overlay pour fermer au clic extérieur */}
                               <div 
                                 className="fixed inset-0 z-40" 
                                 onClick={() => setShowOwnerInfo(null)}
                               />
-                              {/* Tooltip/Card */}
-                              <div className="absolute left-0 top-8 z-50 w-72 bg-white rounded-lg shadow-2xl border border-gray-200 p-4 space-y-3">
+                              {!school?.ownerId ? (
+                                <div className="absolute left-0 top-8 z-50 w-auto min-w-fit max-w-[90vw] bg-white rounded-lg shadow-2xl border border-gray-200 py-4 px-8">
+                                  Chargement des infos propriétaire...
+                                </div>
+                              ) : (
+                              <div className="absolute left-0 top-8 z-50 w-auto min-w-fit max-w-[90vw] bg-white rounded-lg shadow-2xl border border-gray-200 py-4 px-8 space-y-3">
                                 <div className="flex items-start justify-between">
                                   <div>
                                     <p className="font-bold text-gray-900">
@@ -732,57 +697,55 @@ export default function PaymentsPage() {
                                   </div>
                                   <div className="flex items-center gap-2 text-gray-700">
                                     <Mail size={14} className="text-indigo-500" />
-                                    <span>Email: {(school.ownerId as any)?.email || 'N/A'}</span>
+                                    <span className="whitespace-nowrap">Email: {(school.ownerId as any)?.email || 'N/A'}</span>
                                   </div>
                                   <div className="flex items-center gap-2 text-gray-700">
                                     <span className="text-xs font-medium">📚 Auto-Écoles possédées:</span>
                                     <span className="font-bold text-indigo-600">
-                                      {school.ownerId.ownedSchools.length}
+                                      {school?.ownerId?.ownedSchools?.length || 0}
+                                    </span>
+                                    <span className="text-xs text-gray-500">
+                                      {(school?.ownerId?.ownedSchools?.length || 0) === 0 ? "(Aucune)" : ""}
                                     </span>
                                   </div>
                                 </div>
-                                <a
-                                  href={`tel:${school.ownerId.tel}`}
-                                  className="block w-full text-center bg-indigo-600 hover:bg-indigo-700 text-white py-2 px-4 rounded-lg text-sm font-medium transition-colors"
-                                >
-                                  📞 Contacter
-                                </a>
                               </div>
+                              )}
                             </>
                           )}
                         </div>
                       )}
                     </div>
                   </Table.Cell>
-                  <Table.Cell className="font-medium">{school.currentMonthAmount} €</Table.Cell>
+                  <Table.Cell className="font-medium">{school.currentAmount || 0} €</Table.Cell>
                   <Table.Cell className="font-black text-indigo-700 bg-indigo-50/30 italic">
                     {school.totalPaidLifetime} €
                   </Table.Cell>
                   <Table.Cell>
                     {getStatusBadge(school.lastPaymentStatus)}
                   </Table.Cell>
-                  <Table.Cell>
+                  <Table.Cell className="min-w-[150px] text-sm">
                     <div className="flex flex-col gap-1.5">
                       {school.paidCount > 0 && (
-                        <span className="inline-flex items-center w-fit gap-1.5 px-2.5 py-1 text-xs font-bold rounded-full bg-green-50 text-green-700 border border-green-200">
+                        <span className="inline-flex items-center w-fit gap-2 px-2.5 py-1 text-sm font-bold rounded-full bg-green-50 text-green-700 border border-green-200 whitespace-nowrap">
                           <Check size={12} />
                           Payés : {school.paidCount}
                         </span>
                       )}
                       {school.pendingCount > 0 && (
-                        <span className="inline-flex items-center w-fit gap-1.5 px-2.5 py-1 text-xs font-bold rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                        <span className="inline-flex items-center w-fit gap-2 px-2.5 py-1 text-sm font-bold rounded-full bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap">
                           <Clock size={12} />
                           En attente : {school.pendingCount}
                         </span>
                       )}
                       {school.overdueCount > 0 && (
-                        <span className="inline-flex items-center w-fit gap-1.5 px-2.5 py-1 text-xs font-bold rounded-full bg-red-50 text-red-700 border border-red-200">
+                        <span className="inline-flex items-center w-fit gap-2 px-2.5 py-1 text-sm font-bold rounded-full bg-red-50 text-red-700 border border-red-200 whitespace-nowrap">
                           <AlertCircle size={12} />
                           En retard : {school.overdueCount}
                         </span>
                       )}
                       {school.cancelledCount > 0 && (
-                        <span className="inline-flex items-center w-fit gap-1.5 px-2.5 py-1 text-xs font-bold rounded-full bg-gray-100 text-gray-700 border border-gray-300">
+                        <span className="inline-flex items-center w-fit gap-2 px-2.5 py-1 text-sm font-bold rounded-full bg-gray-100 text-gray-700 border border-gray-300 whitespace-nowrap">
                           <AlertCircle size={12} />
                           Annulés : {school.cancelledCount}
                         </span>
@@ -866,12 +829,16 @@ export default function PaymentsPage() {
                           </div>
 
                           <div className="space-y-2">
-                            {paymentsByYear[year].map(payment => (
-                              <div 
-                                key={payment._id} 
+                            {paymentsByYear[year].map((payment) => {
+                              const currentStatus = normalizeStatus(payment.status);
+                              const selectValue = currentStatus === "cancelled" ? "pending" : currentStatus;
+
+                              return (
+                              <div
+                                key={payment._id}
                                 className="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow bg-white"
                               >
-                                <div className="flex items-center justify-between">
+                                <div className="flex justify-between items-center gap-3">
                                   <div className="flex-1">
                                     <div className="flex items-center gap-3 mb-2">
                                       {getStatusBadge(payment.status)}
@@ -887,68 +854,51 @@ export default function PaymentsPage() {
                                     )}
                                   </div>
 
-                                  <div className="flex gap-2">
-                                    <select
-                                      value={normalizeStatus(payment.status)}
-                                      onChange={(e) =>
-                                        handleUpdatePaymentStatus(
-                                          payment._id,
-                                          e.target.value as "paid" | "pending" | "overdue" | "cancelled"
-                                        )
-                                      }
-                                      className="rounded-md border border-gray-200 bg-white px-2 py-1 text-xs font-medium text-gray-700 outline-none focus:ring-2 focus:ring-indigo-500"
-                                    >
-                                      <option value="paid">Payé</option>
-                                      <option value="pending">En attente</option>
-                                      <option value="overdue">En retard</option>
-                                      <option value="cancelled">Annulé</option>
-                                    </select>
-                                    {normalizeStatus(payment.status) === 'pending' && (
-                                      <>
-                                        <Button
-                                          size="sm"
-                                          variant="primary"
-                                          onClick={() => handleMarkAsPaid(payment._id)}
-                                          className="bg-green-600 hover:bg-green-700"
+                                  <div className="flex items-center gap-2">
+                                    {updatingPaymentId === payment._id ? (
+                                      <div className="inline-flex items-center gap-2 bg-white border border-slate-200 text-slate-500 text-sm font-medium rounded-lg shadow-sm px-3 py-2">
+                                        <Loader2 size={14} className="animate-spin" />
+                                        Mise a jour...
+                                      </div>
+                                    ) : editingPaymentId === payment._id ? (
+                                      <div className="relative">
+                                        <select
+                                          value={selectValue}
+                                          onChange={(e) => {
+                                            handleUpdatePaymentStatus(
+                                              payment._id,
+                                              e.target.value as "paid" | "pending" | "overdue"
+                                            );
+                                            setEditingPaymentId(null);
+                                          }}
+                                          onBlur={() => setEditingPaymentId(null)}
+                                          onFocus={(e) => {
+                                            const element = e.currentTarget as HTMLSelectElement & { showPicker?: () => void };
+                                            element.showPicker?.();
+                                          }}
+                                          className={`appearance-none border border-blue-400 ring-2 ring-blue-100 text-sm font-medium rounded-lg shadow-sm pl-3 pr-9 py-2 outline-none animate-in fade-in zoom-in-95 duration-200 ${getEditableStatusClass(selectValue)}`}
+                                          autoFocus
                                         >
-                                          <Check size={14} className="mr-1" />
-                                          Marquer payé
-                                        </Button>
-                                        <Button
-                                          size="sm"
-                                          variant="secondary"
-                                          onClick={() => handleRemind(payment._id)}
-                                        >
-                                          <Bell size={14} className="mr-1" />
-                                          Relancer
-                                        </Button>
-                                      </>
-                                    )}
-                                    {normalizeStatus(payment.status) === 'overdue' && (
-                                      <>
-                                        <Button
-                                          size="sm"
-                                          variant="primary"
-                                          onClick={() => handleMarkAsPaid(payment._id)}
-                                          className="bg-green-600 hover:bg-green-700"
-                                        >
-                                          <Check size={14} className="mr-1" />
-                                          Marquer payé
-                                        </Button>
-                                        <Button
-                                          size="sm"
-                                          variant="danger"
-                                          onClick={() => handleRemind(payment._id)}
-                                        >
-                                          <AlertCircle size={14} className="mr-1" />
-                                          Relancer
-                                        </Button>
-                                      </>
+                                          <option value="pending" className="bg-orange-50 text-orange-700">En attente</option>
+                                          <option value="paid" className="bg-green-50 text-green-700">Validé</option>
+                                          <option value="overdue" className="bg-red-50 text-red-700">En retard</option>
+                                        </select>
+                                        <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                                      </div>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={() => setEditingPaymentId(payment._id)}
+                                        className="inline-flex items-center gap-1.5 bg-white border border-slate-200 text-slate-600 text-sm font-medium rounded-lg shadow-sm hover:bg-slate-50 hover:shadow-md px-3 py-2 transition-all"
+                                      >
+                                        <Pencil size={14} />
+                                        Modifier
+                                      </button>
                                     )}
                                   </div>
                                 </div>
                               </div>
-                            ))}
+                            )})}
                           </div>
                         </div>
                       ))}
