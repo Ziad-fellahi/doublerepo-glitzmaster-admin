@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Button from '@/components/Button';
 import { Input } from '@/components/ui/input';
@@ -17,6 +17,14 @@ interface CreateAdminUserForm {
 
 export default function AdminUserAddPage() {
   const router = useRouter();
+
+  useEffect(() => {
+    const main = document.querySelector('main');
+    if (!main) return;
+    main.style.overflow = 'hidden';
+    return () => { main.style.overflow = ''; };
+  }, []);
+
   const [formData, setFormData] = useState<CreateAdminUserForm>({
     prenom: '',
     nom: '',
@@ -112,14 +120,14 @@ export default function AdminUserAddPage() {
   };
 
   return (
-    <div className="relative h-screen">
+    <div className="relative">
       {/* Background Gradient */}
       <div className="pointer-events-none fixed inset-0 z-0 opacity-50">
         <div className="absolute inset-0 bg-gradient-to-br from-purple-200 via-white to-blue-200" />
       </div>
 
       {/* Main Content */}
-      <div className="relative z-10 flex items-center justify-center min-h-screen">
+      <div className="relative z-10 flex items-center justify-center min-h-[calc(100vh-9rem)]">
         <div className="w-full max-w-2xl bg-white rounded-lg shadow-lg p-8">
           {/* Header */}
           <div className="mb-8">
