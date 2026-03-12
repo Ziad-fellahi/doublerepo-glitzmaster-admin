@@ -38,20 +38,22 @@ export default function UserStatsGrid({
     );
   }
 
-  const hasActiveFilter = activeRoleFilter !== null;
-
   const getCardStateClass = (role: RoleFilter, activeClass: string) => {
-    const isActive = activeRoleFilter === role;
+    const isDefaultTotalActive = activeRoleFilter === null && role === null;
+    const isExplicitRoleActive = activeRoleFilter !== null && activeRoleFilter === role;
+    const isActive = isDefaultTotalActive || isExplicitRoleActive;
 
     if (isActive) {
       return `${activeClass} scale-105 border-2 shadow-inner`;
     }
 
-    if (hasActiveFilter) {
-      return "opacity-50 grayscale-[0.5]";
+    if (activeRoleFilter === null) {
+      return role === null
+        ? "hover:-translate-y-1 hover:shadow-lg"
+        : "opacity-60 grayscale-[0.5] hover:-translate-y-1 hover:shadow-lg";
     }
 
-    return "hover:-translate-y-1 hover:shadow-lg";
+    return "opacity-50 grayscale-[0.5] hover:-translate-y-1 hover:shadow-lg";
   };
 
   const toggleFilter = (role: RoleFilter) => {
