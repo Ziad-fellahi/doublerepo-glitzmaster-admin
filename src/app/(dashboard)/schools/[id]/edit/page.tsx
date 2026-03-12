@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
-import Button from "@/components/Button"; 
+import Button from "@/components/Button";
 import { toast } from "sonner";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -11,10 +11,12 @@ import Cookies from "js-cookie";
 
 const formSchema = z.object({
   name: z.string().min(2, "Le nom doit contenir au moins 2 caractères"),
-  num_siret: z.string().min(9, "Le SIRET est requis et doit être valide"),
+  num_siret: z.string().length(14, "Le SIRET doit contenir exactement 14 chiffres"),
   adresse: z.string().min(3, "L'adresse est requise"),
   ville: z.string().min(2, "La ville est requise"),
   code_postal: z.string().min(4, "Le code postal est requis"),
+  plan_type: z.enum(["ENGAGEMENT", "SANS_ENGAGEMENT", "NEED_TO_CONTACT"]),
+  payment_status: z.enum(["ACTIF", "EN_ATTENTE", "BLOQUÉ"]),
 });
 
 type FormValues = z.infer<typeof formSchema>;
@@ -29,7 +31,7 @@ export default function EditSchoolPage() {
   const {
     register,
     handleSubmit,
-    reset, 
+    reset,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -58,6 +60,8 @@ export default function EditSchoolPage() {
             adresse: data.adresse,
             ville: data.ville,
             code_postal: data.code_postal,
+            plan_type: data.plan_type ?? "NEED_TO_CONTACT",
+            payment_status: data.payment_status ?? "EN_ATTENTE",
           });
         } else {
           toast.error("Erreur", { description: "Impossible de charger les données de l'école." });
@@ -74,7 +78,6 @@ export default function EditSchoolPage() {
     fetchSchool();
   }, [schoolId, reset, router]);
 
-  // 4. Soumettre les modifications au Backend
   const onSubmit = async (values: FormValues) => {
     const token = Cookies.get("token");
 
@@ -84,9 +87,9 @@ export default function EditSchoolPage() {
     }
 
     try {
-      // On utilise PATCH (ou PUT selon ce que tu as défini dans ton SchoolsController)
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/schools/${schoolId}`, {
-        method: "PATCH", 
+      // Utilise l'endpoint admin pour un contrôle total (plan_type, payment_status inclus)
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/admin/schools/${schoolId}`, {
+        method: "PATCH",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
@@ -95,13 +98,12 @@ export default function EditSchoolPage() {
       });
 
       if (response.ok) {
-        toast.success("Modifications enregistrées ! 🎉", {
+        toast.success("Modifications enregistrées !", {
           description: "L'auto-école a été mise à jour avec succès.",
         });
-        router.push(`/schools/${schoolId}`); // Redirige vers la page de détails de l'école
+        router.push(`/schools/${schoolId}`);
       } else {
         const errorData = await response.json();
-        // C'est ici que s'affichera ton "Ce numéro SIRET est déjà utilisé" envoyé par le backend !
         toast.error("Erreur lors de la modification", {
           description: errorData.message || "Une erreur inattendue est survenue.",
         });
@@ -112,7 +114,6 @@ export default function EditSchoolPage() {
     }
   };
 
-  // Affichage pendant le chargement initial
   if (isLoading) {
     return (
       <div className="flex flex-col justify-center items-center h-64">
@@ -140,7 +141,7 @@ export default function EditSchoolPage() {
         </div>
 
         <form className="grid grid-cols-1 md:grid-cols-2 gap-4" onSubmit={handleSubmit(onSubmit)}>
-          
+
           <div className="space-y-1">
             <label className="text-sm font-medium text-gray-700" htmlFor="name">
               Nom de l&apos;école
@@ -158,12 +159,13 @@ export default function EditSchoolPage() {
 
           <div className="space-y-1">
             <label className="text-sm font-medium text-gray-700" htmlFor="siret">
-              Numéro SIRET
+              Numéro SIRET <span className="text-gray-400 font-normal">(14 chiffres)</span>
             </label>
             <input
               id="siret"
               {...register("num_siret")}
               type="text"
+              maxLength={14}
               className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
                 errors.num_siret ? "border-red-500" : "border-gray-200"
               }`}
@@ -216,11 +218,55 @@ export default function EditSchoolPage() {
             {errors.code_postal && <p className="text-xs text-red-500">{errors.code_postal.message}</p>}
           </div>
 
+          {/* Champs admin uniquement */}
+          <div className="md:col-span-2 border-t border-gray-100 pt-4 mt-2">
+            <p className="text-xs font-semibold text-indigo-600 uppercase tracking-wide mb-3">
+              Paramètres administrateur
+            </p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-1">
+                <label className="text-sm font-medium text-gray-700" htmlFor="plan_type">
+                  Type de plan
+                </label>
+                <select
+                  id="plan_type"
+                  {...register("plan_type")}
+                  className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                    errors.plan_type ? "border-red-500" : "border-gray-200"
+                  }`}
+                >
+                  <option value="ENGAGEMENT">Avec Engagement</option>
+                  <option value="SANS_ENGAGEMENT">Sans Engagement</option>
+                  <option value="NEED_TO_CONTACT">À Contacter</option>
+                </select>
+                {errors.plan_type && <p className="text-xs text-red-500">{errors.plan_type.message}</p>}
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-sm font-medium text-gray-700" htmlFor="payment_status">
+                  Statut de paiement
+                </label>
+                <select
+                  id="payment_status"
+                  {...register("payment_status")}
+                  className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                    errors.payment_status ? "border-red-500" : "border-gray-200"
+                  }`}
+                >
+                  <option value="ACTIF">Actif</option>
+                  <option value="EN_ATTENTE">En Attente</option>
+                  <option value="BLOQUÉ">Bloqué</option>
+                </select>
+                {errors.payment_status && <p className="text-xs text-red-500">{errors.payment_status.message}</p>}
+              </div>
+            </div>
+          </div>
+
           <div className="md:col-span-2 flex flex-wrap gap-2 pt-4 border-t border-gray-100 mt-2">
-            <Button 
-              type="submit" 
-              variant="primary" 
-              size="md" 
+            <Button
+              type="submit"
+              variant="primary"
+              size="md"
               disabled={isSubmitting}
             >
               {isSubmitting ? "Enregistrement..." : "Enregistrer les modifications"}
