@@ -1,17 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import Cookies from "js-cookie";
 import {
-  ArrowDownRight,
-  ArrowUpRight,
-  CircleDollarSign,
-  Clock3,
-  Scale,
-  TriangleAlert,
-  TrendingUp,
-  CheckCircle2,
+  Clock,
   AlertCircle,
+  TrendingUp,
+  Building2,
 } from "lucide-react";
 import TitleHeader from "../TitleHeader";
 import AnimatedCounter from "../AnimatedCounter";
@@ -40,7 +36,7 @@ ChartJS.register(
 );
 
 type PaymentStatus = "pending" | "paid" | "overdue";
-type PeriodFilter = "month" | "quarter" | "year";
+type PeriodFilter = "month" | "year";
 
 interface RawPayment {
   _id: string;
@@ -49,15 +45,13 @@ interface RawPayment {
   paidDate?: string | null;
   dueDate?: string | null;
   createdAt?: string | null;
+  schoolId?: string | { _id?: string };
 }
 
-interface StatsCardProps {
-  title: string;
-  value: React.ReactNode;
-  hint: string;
-  positive?: boolean;
-  icon: React.ReactNode;
-  bgColor?: string;
+interface RawTicket {
+  _id?: string;
+  status?: string;
+  createdAt?: string | null;
 }
 
 const getApiUrl = (): string => {
@@ -70,12 +64,6 @@ const getApiUrl = (): string => {
 };
 
 const API_BASE_URL = getApiUrl();
-
-const currencyFormatter = new Intl.NumberFormat("fr-FR", {
-  style: "currency",
-  currency: "EUR",
-  maximumFractionDigits: 0,
-});
 
 const normalizeStatus = (status?: string): PaymentStatus => {
   const value = (status || "").toLowerCase();
@@ -91,26 +79,16 @@ const formatMonthLabel = (date: Date) =>
     month: "short",
   });
 
-const StatsCard: React.FC<StatsCardProps> = ({ title, value, hint, positive = true, icon, bgColor = "bg-white" }) => {
-  return (
-    <div className={`rounded-2xl border border-gray-200 ${bgColor} p-6 shadow-sm`}>
-      <div className="mb-4 flex items-center justify-between">
-        <p className="text-xs font-semibold uppercase tracking-wide text-gray-600">{title}</p>
-        <div className="rounded-lg bg-indigo-100 p-2.5 text-indigo-600">{icon}</div>
-      </div>
-      <p className="text-2xl font-bold text-gray-900">{value}</p>
-      <p className={`mt-3 flex items-center gap-1 text-sm font-medium ${positive ? "text-emerald-700" : "text-red-700"}`}>
-        {positive ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}
-        {hint}
-      </p>
-    </div>
-  );
-};
+interface StatistiquePageProps {
+  embedded?: boolean;
+}
 
-export default function StatistiquePage() {
+export default function StatistiquePage({ embedded = false }: StatistiquePageProps) {
+  const router = useRouter();
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [payments, setPayments] = useState<RawPayment[]>([]);
+  const [openTickets, setOpenTickets] = useState(0);
   const [periodFilter, setPeriodFilter] = useState<PeriodFilter>("month");
 
   useEffect(() => {
@@ -133,13 +111,20 @@ export default function StatistiquePage() {
       }
 
       try {
-        const response = await fetch(`${API_BASE_URL}/payments/all`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
+        const [paymentsRes, ticketsRes] = await Promise.all([
+          fetch(`${API_BASE_URL}/payments/all`, {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }),
+          fetch(`${API_BASE_URL}/contact`, {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }),
+        ]);
 
-        if (response.status === 401) {
+        if (paymentsRes.status === 401 || ticketsRes.status === 401) {
           Cookies.remove("token");
           Cookies.remove("refresh_token");
           localStorage.removeItem("user_prenom");
@@ -148,20 +133,38 @@ export default function StatistiquePage() {
           return;
         }
 
-        if (!response.ok) {
-          setError(`Erreur serveur ${response.status}`);
+        if (!paymentsRes.ok) {
+          setError(`Erreur serveur ${paymentsRes.status}`);
           setPayments([]);
           return;
         }
 
-        const result = await response.json();
-        const data: RawPayment[] = Array.isArray(result)
-          ? result
-          : Array.isArray(result?.data)
-          ? result.data
+        const paymentsResult = await paymentsRes.json();
+        const paymentsData: RawPayment[] = Array.isArray(paymentsResult)
+          ? paymentsResult
+          : Array.isArray(paymentsResult?.data)
+          ? paymentsResult.data
           : [];
 
-        setPayments(data);
+        setPayments(paymentsData);
+
+        if (ticketsRes.ok) {
+          const ticketsResult = await ticketsRes.json();
+          const ticketsData: RawTicket[] = Array.isArray(ticketsResult)
+            ? ticketsResult
+            : Array.isArray(ticketsResult?.data)
+            ? ticketsResult.data
+            : [];
+
+          const openCount = ticketsData.filter((ticket) => {
+            const normalized = String(ticket.status || "").trim().toLowerCase();
+            return !normalized || normalized !== "resolved";
+          }).length;
+
+          setOpenTickets(openCount);
+        } else {
+          setOpenTickets(0);
+        }
       } catch (fetchError) {
         console.error("Erreur chargement statistiques:", fetchError);
         setError("Impossible de charger les statistiques pour le moment.");
@@ -182,12 +185,6 @@ export default function StatistiquePage() {
           date.getMonth() === now.getMonth() &&
           date.getFullYear() === now.getFullYear()
         );
-      }
-
-      if (periodFilter === "quarter") {
-        const quarter = Math.floor(now.getMonth() / 3);
-        const dateQuarter = Math.floor(date.getMonth() / 3);
-        return dateQuarter === quarter && date.getFullYear() === now.getFullYear();
       }
 
       if (periodFilter === "year") {
@@ -229,6 +226,8 @@ export default function StatistiquePage() {
     let pendingCount = 0;
     let overdueCount = 0;
     let totalPaid = 0;
+    let pendingTotal = 0;
+    let overdueTotal = 0;
 
     filteredPayments.forEach((payment) => {
       const amount = Number(payment.amount || 0);
@@ -251,10 +250,12 @@ export default function StatistiquePage() {
 
       if (status === "pending") {
         pendingCount += 1;
+        pendingTotal += amount;
       }
 
       if (status === "overdue") {
         overdueCount += 1;
+        overdueTotal += amount;
       }
 
       if (status === "paid" && paidMonth === currentMonthKey) {
@@ -284,7 +285,7 @@ export default function StatistiquePage() {
         }
       }
 
-      if (dueMonth === currentMonthKey) {
+      if (dueDate && filterByPeriod(dueDate)) {
         operationsCurrent += 1;
 
         if (status === "pending") {
@@ -305,6 +306,13 @@ export default function StatistiquePage() {
     const revenueDiffPercent = previousPaid > 0 ? Math.round((revenueDiff / previousPaid) * 100) : 0;
     const projectedNet = currentPaid - overdueCurrent;
     const collectionRate = operationsCurrent > 0 ? Math.round((paidOperationsCurrent / operationsCurrent) * 100) : 0;
+    const totalSchoolsCount = new Set(
+      filteredPayments
+        .map((payment) =>
+          typeof payment.schoolId === "string" ? payment.schoolId : payment.schoolId?._id
+        )
+        .filter((id): id is string => Boolean(id))
+    ).size;
 
     return {
       currentPaid,
@@ -318,8 +326,11 @@ export default function StatistiquePage() {
       paidCount,
       pendingCount,
       overdueCount,
+      pendingTotal,
+      overdueTotal,
       operationsCurrent,
       totalPaid,
+      totalSchoolsCount,
       monthBuckets,
     };
   }, [payments, periodFilter]);
@@ -367,33 +378,27 @@ export default function StatistiquePage() {
     },
   };
 
-  const netIsPositive = stats.projectedNet >= 0;
-  const revenueIsPositive = stats.revenueDiff >= 0;
-
-  const alerts = [];
-  if (stats.overdueCount > 0) {
-    alerts.push({
-      type: "error",
-      message: `⚠️ ${stats.overdueCount} paiement(s) en retard`,
-    });
-  }
-  if (stats.pendingCount > 5) {
-    alerts.push({
-      type: "warning",
-      message: `⏳ ${stats.pendingCount} paiements en attente`,
-    });
-  }
-
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <TitleHeader
-          title="Statistique"
-          subtitle="Vue d'ensemble complète de vos paiements et performance"
-        />
+    <div className={embedded ? "space-y-4" : "space-y-6"}>
+      <div
+        className={`flex flex-col gap-4 sm:flex-row sm:items-center ${
+          "sm:justify-between"
+        }`}
+      >
+        {!embedded ? (
+          <TitleHeader
+            title="Statistique"
+            subtitle="Filtrez par periode, comparez les statuts de paiement et analysez les graphiques d'evolution"
+          />
+        ) : (
+          <div className="flex items-center gap-3">
+            <span className="h-6 w-1 rounded-full bg-indigo-600" />
+            <h2 className="text-xl font-semibold text-gray-900">Statistiques</h2>
+          </div>
+        )}
 
-        <div className="inline-flex items-center rounded-lg border border-gray-300 bg-white p-1">
-          {(["month", "quarter", "year"] as PeriodFilter[]).map((period) => (
+        <div className="inline-flex items-center rounded-lg border border-gray-300 bg-white p-1 sm:ml-auto">
+          {(["month", "year"] as PeriodFilter[]).map((period) => (
             <button
               key={period}
               onClick={() => setPeriodFilter(period)}
@@ -403,7 +408,7 @@ export default function StatistiquePage() {
                   : "text-gray-700 hover:text-gray-900"
               }`}
             >
-              {period === "month" ? "Mois" : period === "quarter" ? "Trimestre" : "Année"}
+              {period === "month" ? "Mois" : "Année"}
             </button>
           ))}
         </div>
@@ -415,25 +420,6 @@ export default function StatistiquePage() {
         </div>
       )}
 
-      {/* Alerts Section */}
-      {alerts.length > 0 && (
-        <div className="space-y-2">
-          {alerts.map((alert, idx) => (
-            <div
-              key={idx}
-              className={`rounded-lg border p-4 flex items-center gap-3 text-sm font-medium ${
-                alert.type === "error"
-                  ? "bg-red-50 border-red-200 text-red-700"
-                  : "bg-amber-50 border-amber-200 text-amber-700"
-              }`}
-            >
-              <AlertCircle size={18} />
-              {alert.message}
-            </div>
-          ))}
-        </div>
-      )}
-
       {isLoading ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
           {Array.from({ length: 4 }).map((_, index) => (
@@ -442,39 +428,66 @@ export default function StatistiquePage() {
         </div>
       ) : (
         <>
-          {/* Main KPI Cards */}
+          {/* Main KPI Cards (synchronisees avec la page paiements) */}
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-            <StatsCard
-              title="Encaissement du mois"
-              value={<AnimatedCounter value={stats.currentPaid} suffix=" €" />}
-              hint={`${revenueIsPositive ? "+" : ""}${stats.revenueDiffPercent}% vs dernier mois`}
-              positive={revenueIsPositive}
-              icon={<CircleDollarSign className="h-5 w-5" />}
-            />
-            <StatsCard
-              title="Paiements validés"
-              value={<AnimatedCounter value={stats.paidCount} />}
-              hint={`${stats.paidCount} opérations`}
-              positive={true}
-              icon={<CheckCircle2 className="h-5 w-5" />}
-              bgColor="bg-emerald-50"
-            />
-            <StatsCard
-              title="En attente (mois)"
-              value={<AnimatedCounter value={stats.pendingCurrent} suffix=" €" />}
-              hint={`${stats.pendingCount} paiements`}
-              positive={false}
-              icon={<Clock3 className="h-5 w-5" />}
-              bgColor="bg-amber-50"
-            />
-            <StatsCard
-              title="En retard (risque)"
-              value={<AnimatedCounter value={stats.overdueCurrent} suffix=" €" />}
-              hint={`${stats.overdueCount} à risque`}
-              positive={false}
-              icon={<TriangleAlert className="h-5 w-5" />}
-              bgColor="bg-red-50"
-            />
+            <button
+              type="button"
+              onClick={() => router.push("/schools")}
+              className="p-4 bg-blue-50 border border-blue-100 rounded-xl flex items-center gap-4 text-left transition-all duration-200 cursor-pointer hover:-translate-y-1 hover:shadow-lg"
+            >
+              <div className="p-2 bg-white rounded-lg text-blue-600 shadow-sm"><Building2 size={20}/></div>
+              <div>
+                <p className="text-xs text-blue-700 font-bold uppercase">Total Auto-écoles</p>
+                <p className="text-xl font-black text-blue-900">
+                  {stats.totalSchoolsCount || 0}
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => router.push("/payments?filter=paid")}
+              className="p-4 bg-green-50 border border-green-100 rounded-xl flex items-center gap-4 text-left transition-all duration-200 cursor-pointer hover:-translate-y-1 hover:shadow-lg"
+            >
+              <div className="p-2 bg-white rounded-lg text-green-600 shadow-sm"><TrendingUp size={20}/></div>
+              <div>
+                <p className="text-xs text-green-700 font-bold uppercase">Encaissé</p>
+                <p className="text-xl font-black text-green-900 flex items-baseline gap-1.5">
+                  <span><AnimatedCounter value={stats.totalPaid} suffix=" €" /></span>
+                  <span className="text-sm font-medium opacity-70">({stats.paidCount})</span>
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => router.push("/payments?filter=pending")}
+              className="p-4 bg-yellow-50 border border-yellow-100 rounded-xl flex items-center gap-4 text-left transition-all duration-200 cursor-pointer hover:-translate-y-1 hover:shadow-lg"
+            >
+              <div className="p-2 bg-white rounded-lg text-yellow-600 shadow-sm"><Clock size={20}/></div>
+              <div>
+                <p className="text-xs text-yellow-700 font-bold uppercase">En attente</p>
+                <p className="text-xl font-black text-yellow-900 flex items-baseline gap-1.5">
+                  <span><AnimatedCounter value={stats.pendingTotal} suffix=" €" /></span>
+                  <span className="text-sm font-medium opacity-70">({stats.pendingCount})</span>
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => router.push("/payments?filter=overdue")}
+              className="p-4 bg-red-50 border border-red-100 rounded-xl flex items-center gap-4 text-left transition-all duration-200 cursor-pointer hover:-translate-y-1 hover:shadow-lg"
+            >
+              <div className="p-2 bg-white rounded-lg text-red-600 shadow-sm"><AlertCircle size={20}/></div>
+              <div>
+                <p className="text-xs text-red-700 font-bold uppercase">En retard</p>
+                <p className="text-xl font-black text-red-900 flex items-baseline gap-1.5">
+                  <span><AnimatedCounter value={stats.overdueTotal} suffix=" €" /></span>
+                  <span className="text-sm font-medium opacity-70">({stats.overdueCount})</span>
+                </p>
+              </div>
+            </button>
           </div>
 
       {/* Charts Grid */}
@@ -508,8 +521,8 @@ export default function StatistiquePage() {
                       stats.pendingCount || 0,
                       stats.overdueCount || 0,
                     ],
-                    backgroundColor: ["#6366f1", "#f59e0b", "#ef4444"],
-                    borderColor: ["#4f46e5", "#d97706", "#dc2626"],
+                    backgroundColor: ["#22c55e", "#f59e0b", "#ef4444"],
+                    borderColor: ["#16a34a", "#d97706", "#dc2626"],
                     borderWidth: 2,
                   },
                 ],
@@ -542,12 +555,15 @@ export default function StatistiquePage() {
           </div>
 
           {/* Tickets Card */}
-          <div className="rounded-2xl border border-gray-200 bg-gradient-to-br from-amber-50 to-amber-100 p-6 shadow-sm">
+          <div
+            className="rounded-2xl border border-gray-200 bg-gradient-to-br from-amber-50 to-amber-100 p-6 shadow-sm cursor-pointer transition-all hover:-translate-y-0.5 hover:shadow-md"
+            onClick={() => router.push("/service-clients")}
+          >
             <p className="text-xs font-semibold uppercase tracking-wide text-amber-700 mb-2">
               Tickets en cours
             </p>
             <p className="text-3xl font-bold text-amber-900 mb-1">
-              <AnimatedCounter value={stats.pendingCount || 0} />
+              <AnimatedCounter value={openTickets} />
             </p>
             <p className="text-xs text-amber-600">Support actif</p>
           </div>

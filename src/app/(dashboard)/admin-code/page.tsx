@@ -5,7 +5,7 @@ export default function AdminCode() {
     <section className="p-6 bg-white rounded-lg ">
       <TitleHeader
         title="Code de la route"
-        subtitle="Gérez le code de la route avec notre plateforme"
+        subtitle="Gérez le code"
       />
     </section>
   );

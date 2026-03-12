@@ -70,7 +70,7 @@ export default function LeadsPage() {
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
         <TitleHeader
           title="Liste des leads"
-          subtitle="Gérez vos leads avec notre plateforme"
+          subtitle="Recherchez et filtrez les leads, changez leur statut et lancez les actions note, appel, copie ou profil"
         />
         <Button icon={<Download size={16} />} variant="secondary" size="md" onClick={handleExport}>
           Exporter

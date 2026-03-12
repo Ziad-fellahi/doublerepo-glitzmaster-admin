@@ -204,7 +204,7 @@ export default function AdminUserDetailPage({ userId }: AdminUserDetailPageProps
 
       <TitleHeader
         title="Détails du Compte"
-        subtitle="Informations de l'utilisateur administrateur"
+         subtitle="Visualisez les informations du compte, le role et le statut avant modification"
       />
 
       {error && (

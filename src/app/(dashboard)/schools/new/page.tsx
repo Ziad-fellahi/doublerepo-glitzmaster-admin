@@ -42,7 +42,7 @@ const formSchema = z.object({
     if (!data.nom || data.nom.length < 2) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Requis", path: ["nom"] });
     if (!data.prenom || data.prenom.length < 2) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Requis", path: ["prenom"] });
     if (!data.email || !data.email.includes("@")) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Email invalide", path: ["email"] });
-    if (!data.password || data.password.length < 6) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Min 6 caractères", path: ["password"] });
+    if (!data.password || data.password.length < 6) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Min 8 caractères", path: ["password"] });
     if (!data.tel || data.tel.length < 8) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Numéro valide requis", path: ["tel"] });
   }
 });

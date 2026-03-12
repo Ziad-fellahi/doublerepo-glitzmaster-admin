@@ -12,9 +12,8 @@ import {
   Download,
   X,
 } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import Cookies from "js-cookie";
 import {
   getAdminUsers,
   deleteAdminUser,
@@ -22,21 +21,8 @@ import {
   type AdminUsersStats,
   type AdminUser,
 } from "@/services/adminUsers";
-import { getCleanToken, getUserRoleFromToken } from "@/lib/tokenUtils";
+import { getUserRoleFromToken } from "@/lib/tokenUtils";
 import UserStatsGrid from "@/components/UserStatsGrid";
-
-// Configuration de l'API avec fallback sécurisé
-const getApiUrl = (): string => {
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL;
-  if (!apiUrl) {
-    console.error('⚠️ NEXT_PUBLIC_API_URL non définie dans .env');
-    return '';
-  }
-  // Nettoyage : supprimer les slashes en trop à la fin
-  return apiUrl.replace(/\/+$/, '');
-};
-
-const API_BASE_URL = getApiUrl();
 
 const roleLabels: Record<string, string> = {
   SUPER_ADMIN: "Super Admin",
@@ -158,6 +144,8 @@ const normalizeRoleFilter = (role?: string): "ADMIN" | "OWNER" | null => {
   return null;
 };
 
+type RoleFilter = "ADMIN" | "OWNER" | null;
+
 export default function AdminUsersPage() {
   const router = useRouter();
   const [users, setUsers] = useState<AdminUser[]>([]);
@@ -170,7 +158,7 @@ export default function AdminUsersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [filterRole, setFilterRole] = useState<"ADMIN" | "OWNER" | null>(null);
+  const [filterRole, setFilterRole] = useState<RoleFilter>(null);
   const [selectedUsers, setSelectedUsers] = useState<string[]>([]);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [userRole, setUserRole] = useState<string | null>(null);
@@ -182,110 +170,31 @@ export default function AdminUsersPage() {
     setUserRole(role);
 
     if (role !== "SUPER_ADMIN") {
-      console.warn("Accès refusé - Redirection vers la page d'accueil");
       router.push("/");
       return;
     }
   }, [router]);
 
-  // Fetch des utilisateurs depuis l'API
-  const fetchUsers = async () => {
+  // Charge les utilisateurs avec le service typé pour centraliser la logique API.
+  const fetchUsers = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
-
-      // Garde : Vérifier que l'URL API est configurée
-      if (!API_BASE_URL) {
-        setError("Configuration API manquante. Veuillez définir NEXT_PUBLIC_API_URL dans .env");
-        setLoading(false);
-        return;
-      }
-
-      const cleanToken = getCleanToken();
-
-      if (!cleanToken) {
-        throw new Error("Token d'authentification non trouvé");
-      }
-
-      const response = await fetch(`${API_BASE_URL}/admin/users`, {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${cleanToken}`,
-        },
-      });
-
-      if (response.status === 401 || response.status === 403) {
-        setError("Session expirée ou accès non autorisé. Veuillez vous reconnecter.");
-        setTimeout(() => router.push("/login"), 2000);
-        return;
-      }
-
-      if (!response.ok) {
-        throw new Error(`Erreur HTTP: ${response.status}`);
-      }
-
-      const data = await response.json();
-
-      // Gestion de différents formats de réponse API
-      let usersArray: any[] = [];
-
-      if (Array.isArray(data)) {
-        // Format direct: []
-        usersArray = data;
-      } else if (data && Array.isArray(data.users)) {
-        // Format paginé: { users: [], total: number }
-        usersArray = data.users;
-      } else if (data && Array.isArray(data.data)) {
-        // Format alternatif: { data: [], total: number }
-        usersArray = data.data;
-      } else {
-        throw new Error("Format de données invalide reçu de l'API. Attendu: [] ou {users: []} ou {data: []}");
-      }
-
-      // Validation des données
-      if (!Array.isArray(usersArray)) {
-        throw new Error("Impossible d'extraire un tableau d'utilisateurs de la réponse API");
-      }
-
-      // Nettoyage et validation des données
-      const sanitizedUsers = usersArray.map((user: any) => {
-        // Construire le nom à partir de nom/prenom ou du champ name
-        let fullName = user.name || "";
-        
-        // Si pas de name, construire à partir de nom et prenom
-        if (!fullName && (user.nom || user.prenom)) {
-          fullName = `${user.prenom || ""} ${user.nom || ""}`.trim();
-        }
-        
-        // Fallback final
-        if (!fullName) {
-          fullName = "Non renseigné";
-        }
-        
-        return {
-          id: user._id || user.id,
-          name: fullName,
-          email: user.email || "Non renseigné",
-          role: user.role || "viewer",
-          status: normalizeComputedStatus(user.status),
-          lastLogin: user.lastLogin ? new Date(user.lastLogin).toLocaleString("fr-FR") : "Jamais",
-          createdAt: user.createdAt || user.created_at || user.date_creation || user.dateCreation || undefined,
-          // Ne PAS inclure: token, password, __v, ou autres données sensibles
-        };
-      });
-
+      const nextUsers = await getAdminUsers();
+      const sanitizedUsers = nextUsers.map((user) => ({
+        ...user,
+        status: normalizeComputedStatus(user.status),
+      }));
       setUsers(sanitizedUsers);
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : "Erreur inconnue lors du chargement des utilisateurs";
       setError(errorMessage);
-      console.error("Erreur lors du chargement des utilisateurs:", err);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const fetchUserStats = async () => {
+  const fetchUserStats = useCallback(async () => {
     try {
       setStatsLoading(true);
       const nextStats = await getAdminUsersStats();
@@ -293,7 +202,7 @@ export default function AdminUsersPage() {
     } finally {
       setStatsLoading(false);
     }
-  };
+  }, []);
 
   // Charger les utilisateurs au montage du composant
   useEffect(() => {
@@ -301,23 +210,27 @@ export default function AdminUsersPage() {
       fetchUsers();
       fetchUserStats();
     }
-  }, [userRole]);
+  }, [userRole, fetchUsers, fetchUserStats]);
 
-  
+  const normalizedSearchQuery = useMemo(
+    () => searchQuery.trim().toLowerCase(),
+    [searchQuery],
+  );
 
-  const filteredUsers = users.filter((user) => {
-    const matchesSearch =
-      user.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      user.email?.toLowerCase().includes(searchQuery.toLowerCase());
+  // Mémoïsation pour éviter de recalculer le filtrage à chaque rendu non lié.
+  const filteredUsers = useMemo(() => {
+    return users.filter((user) => {
+      const matchesSearch =
+        user.name?.toLowerCase().includes(normalizedSearchQuery) ||
+        user.email?.toLowerCase().includes(normalizedSearchQuery);
 
-    const matchesRole = !filterRole || normalizeRoleFilter(user.role) === filterRole;
+      const matchesRole = !filterRole || normalizeRoleFilter(user.role) === filterRole;
 
-    return matchesSearch && matchesRole;
-  });
+      return matchesSearch && matchesRole;
+    });
+  }, [users, normalizedSearchQuery, filterRole]);
 
-
-
-  const handleDeleteMultiple = async () => {
+  const handleDeleteMultiple = useCallback(async () => {
     if (selectedUsers.length === 0) {
       setError("Aucun utilisateur sélectionné");
       return;
@@ -331,36 +244,17 @@ export default function AdminUsersPage() {
       try {
         setIsDeletingMultiple(true);
         setError(null);
-        const cleanToken = getCleanToken();
+        const deletionResults = await Promise.allSettled(
+          selectedUsers.map((userId) => deleteAdminUser(userId)),
+        );
 
-        if (!cleanToken) {
-          throw new Error("Token d'authentification non trouvé");
-        }
-
-        const errors: string[] = [];
-
-        for (const userId of selectedUsers) {
-          try {
-            const response = await fetch(`${API_BASE_URL}/admin/users/${userId}`, {
-              method: "DELETE",
-              headers: {
-                "Content-Type": "application/json",
-                "Authorization": `Bearer ${cleanToken}`,
-              },
-            });
-
-            if (!response.ok) {
-              errors.push(`Échec suppression ID ${userId}`);
-            }
-          } catch (err) {
-            errors.push(`Erreur suppression ID ${userId}`);
-          }
-        }
+        const errors = deletionResults
+          .map((result, index) => ({ result, userId: selectedUsers[index] }))
+          .filter((item) => item.result.status === "rejected")
+          .map((item) => `Échec suppression ID ${item.userId}`);
 
         if (errors.length > 0) {
           setError(`Certaines suppressions ont échoué: ${errors.join(", ")}`);
-        } else {
-          console.log("Tous les utilisateurs ont été supprimés avec succès");
         }
 
         // Mise à jour optimiste
@@ -372,14 +266,13 @@ export default function AdminUsersPage() {
         const errorMessage =
           err instanceof Error ? err.message : "Erreur lors de la suppression multiple";
         setError(errorMessage);
-        console.error("Erreur lors de la suppression multiple:", err);
         // Recharger les données en cas d'erreur
         await fetchUsers();
       } finally {
         setIsDeletingMultiple(false);
       }
     }
-  };
+  }, [selectedUsers, fetchUsers]);
 
   const openExportModal = () => {
     setIsExportModalOpen(true);
@@ -546,7 +439,7 @@ export default function AdminUsersPage() {
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
         <TitleHeader
           title="Gestion des Utilisateurs"
-          subtitle="Gérez les utilisateurs et leurs permissions"
+          subtitle="Recherchez et filtrez les comptes, puis gerez role, statut, creation, edition et details"
         />
         <div className="flex gap-2">
           <Button 
@@ -702,12 +595,11 @@ export default function AdminUsersPage() {
               </Table.Cell>
             </Table.Row>
           ) : (
-            filteredUsers.map((user, index) => (
-              (() => {
-                const { prenom, nom } = splitName(user.name);
-                const { Icon, className } = getRoleIconConfig(user.role);
+            filteredUsers.map((user, index) => {
+              const { prenom, nom } = splitName(user.name);
+              const { Icon, className } = getRoleIconConfig(user.role);
 
-                return (
+              return (
               <Table.Row 
                 key={user.id || `user-${index}`}
                 id={user.id}
@@ -742,9 +634,8 @@ export default function AdminUsersPage() {
                 {/* <Table.Cell>{user.lastLogin}</Table.Cell> */}
                 <Table.Cell>{formatDate(user.createdAt)}</Table.Cell>
               </Table.Row>
-                );
-              })()
-            ))
+              );
+            })
           )}
         </Table.Body>
       </Table>

@@ -1,5 +1,5 @@
-import StatistiquePage from "@/components/MainPages/statistique";
+import { redirect } from "next/navigation";
 
 export default function Statistique() {
-  return <StatistiquePage />;
+  redirect("/dashboard#statistiques");
 }

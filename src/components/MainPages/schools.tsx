@@ -27,11 +27,13 @@ interface School {
   updatedAt?: string;
 }
 
+type SchoolStatusFilter = "all" | "ACTIF" | "EN_ATTENTE" | "BLOQUÉ";
+
 export default function SchoolsPage() {
   const [schools, setSchools] = useState<School[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [isLoading, setIsLoading] = useState(true);
-  const [paymentStatusFilter, setPaymentStatusFilter] = useState<string>("all");
+  const [paymentStatusFilter, setPaymentStatusFilter] = useState<SchoolStatusFilter>("all");
   const [viewMode, setViewMode] = useState<"list" | "grid">("list");
   const [villeFilter, setVilleFilter] = useState<string>("all");
 
@@ -98,18 +100,36 @@ export default function SchoolsPage() {
     toast("Exportation", { description: "Fonctionnalité d'exportation à venir." });
   };
 
+  const getStatCardClass = (filter: SchoolStatusFilter, baseClass: string, activeClass: string) => {
+    const isDefaultTotalActive = paymentStatusFilter === "all" && filter === "all";
+    const isExplicitFilterActive = paymentStatusFilter !== "all" && paymentStatusFilter === filter;
+    const isActive = isDefaultTotalActive || isExplicitFilterActive;
+
+    if (isActive) {
+      return `${baseClass} ${activeClass} scale-105 border-2 shadow-inner`;
+    }
+
+    if (paymentStatusFilter === "all") {
+      return filter === "all"
+        ? `${baseClass} hover:-translate-y-1 hover:shadow-lg`
+        : `${baseClass} opacity-80 grayscale-[0.15] hover:-translate-y-1 hover:shadow-lg`;
+    }
+
+    return `${baseClass} opacity-75 grayscale-[0.2] hover:-translate-y-1 hover:shadow-lg`;
+  };
+
   return (
     <section className="space-y-6">
       {/* Header */}
       <div className="bg-white rounded-lg p-4 lg:p-6 shadow-sm">
         <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 mb-6">
           <TitleHeader
-            title="Gestion des Écoles"
-            subtitle="Gérez vos écoles avec notre plateforme"
+            title="Gestion des Auto-Écoles"
+            subtitle="Ajoutez des Auto-Écoles, filtrez par statut et ville, puis consultez les détails et modifiez les informations"
           />
           <div className="flex gap-2">
             <Button link="/schools/new" icon={<Plus size={16} />} variant="primary" size="md">
-              Ajouter une École
+              Ajouter une Auto-École
             </Button>
             <Button icon={<Download size={16} />} variant="secondary" size="md" onClick={handleExport}>
               Exporter
@@ -119,45 +139,77 @@ export default function SchoolsPage() {
 
         {/* Statistics Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-          <div className="bg-linear-to-br from-blue-50 to-indigo-50 rounded-lg p-4 border border-blue-100">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-sm font-medium text-gray-600">Total Écoles</span>
-              <SchoolIcon size={20} className="text-blue-600" />
+          <button
+            type="button"
+            onClick={() => setPaymentStatusFilter("all")}
+            className={getStatCardClass(
+              "all",
+              "p-4 bg-blue-50 border border-blue-100 rounded-xl flex items-center gap-4 text-left transition-all duration-200 cursor-pointer",
+              "border-blue-500 shadow-[0_0_15px_-3px_rgba(59,130,246,0.45)]"
+            )}
+          >
+            <div className="p-2 bg-white rounded-lg text-blue-600 shadow-sm"><SchoolIcon size={20}/></div>
+            <div>
+              <p className="text-xs text-blue-700 font-bold uppercase">Total Auto-écoles</p>
+              <p className="text-xl font-black text-blue-900">
+                {isLoading ? "..." : totalSchools}
+              </p>
             </div>
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-bold text-gray-900">{isLoading ? "-" : totalSchools}</span>
-            </div>
-          </div>
+          </button>
 
-          <div className="bg-linear-to-br from-green-50 to-emerald-50 rounded-lg p-4 border border-green-100">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-sm font-medium text-gray-600">Écoles Actives</span>
-              <Users size={20} className="text-green-600" />
+          <button
+            type="button"
+            onClick={() => setPaymentStatusFilter("ACTIF")}
+            className={getStatCardClass(
+              "ACTIF",
+              "p-4 bg-green-50 border border-green-100 rounded-xl flex items-center gap-4 text-left transition-all duration-200 cursor-pointer",
+              "border-green-500 shadow-[0_0_15px_-3px_rgba(34,197,94,0.45)]"
+            )}
+          >
+            <div className="p-2 bg-white rounded-lg text-green-600 shadow-sm"><Users size={20}/></div>
+            <div>
+              <p className="text-xs text-green-700 font-bold uppercase">Auto-Écoles actives</p>
+              <p className="text-xl font-black text-green-900">
+                {isLoading ? "..." : activeSchools}
+              </p>
             </div>
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-bold text-gray-900">{isLoading ? "-" : activeSchools}</span>
-            </div>
-          </div>
+          </button>
 
-          <div className="bg-linear-to-br from-purple-50 to-pink-50 rounded-lg p-4 border border-purple-100">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-sm font-medium text-gray-600">En Attente</span>
-              <Users size={20} className="text-purple-600" />
+          <button
+            type="button"
+            onClick={() => setPaymentStatusFilter("EN_ATTENTE")}
+            className={getStatCardClass(
+              "EN_ATTENTE",
+              "p-4 bg-yellow-50 border border-yellow-100 rounded-xl flex items-center gap-4 text-left transition-all duration-200 cursor-pointer",
+              "border-yellow-500 shadow-[0_0_15px_-3px_rgba(234,179,8,0.45)]"
+            )}
+          >
+            <div className="p-2 bg-white rounded-lg text-yellow-600 shadow-sm"><Users size={20}/></div>
+            <div>
+              <p className="text-xs text-yellow-700 font-bold uppercase">En attente</p>
+              <p className="text-xl font-black text-yellow-900">
+                {isLoading ? "..." : pendingSchools}
+              </p>
             </div>
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-bold text-gray-900">{isLoading ? "-" : pendingSchools}</span>
-            </div>
-          </div>
+          </button>
 
-          <div className="bg-linear-to-br from-orange-50 to-amber-50 rounded-lg p-4 border border-orange-100">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-sm font-medium text-gray-600">Bloquées</span>
-              <CreditCard size={20} className="text-orange-600" />
+          <button
+            type="button"
+            onClick={() => setPaymentStatusFilter("BLOQUÉ")}
+            className={getStatCardClass(
+              "BLOQUÉ",
+              "p-4 bg-red-50 border border-red-100 rounded-xl flex items-center gap-4 text-left transition-all duration-200 cursor-pointer",
+              "border-red-500 shadow-[0_0_15px_-3px_rgba(239,68,68,0.45)]"
+            )}
+          >
+            <div className="p-2 bg-white rounded-lg text-red-600 shadow-sm"><CreditCard size={20}/></div>
+            <div>
+              <p className="text-xs text-red-700 font-bold uppercase">Bloquées</p>
+              <p className="text-xl font-black text-red-900">
+                {isLoading ? "..." : blockedSchools}
+              </p>
             </div>
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-bold text-gray-900">{isLoading ? "-" : blockedSchools}</span>
-            </div>
-          </div>
+          </button>
         </div>
 
         {/* Search and Filters */}
@@ -194,20 +246,9 @@ export default function SchoolsPage() {
           <div className="flex flex-wrap gap-2">
             <div className="flex items-center gap-2">
               <Filter size={16} className="text-gray-500" />
-              <span className="text-sm text-gray-600 font-medium">Filtres:</span>
+              <span className="text-sm text-gray-600 font-medium">Ville:</span>
             </div>
-            
-            <select
-              value={paymentStatusFilter}
-              onChange={(e) => setPaymentStatusFilter(e.target.value)}
-              className="px-3 py-1.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            >
-              <option value="all">Tous les statuts</option>
-              <option value="ACTIF">Actif</option>
-              <option value="EN_ATTENTE">En Attente</option>
-              <option value="BLOQUÉ">Bloqué</option>
-            </select>
-            
+
             <select
               value={villeFilter}
               onChange={(e) => setVilleFilter(e.target.value)}
@@ -246,7 +287,7 @@ export default function SchoolsPage() {
           </p>
           {!searchQuery && villeFilter === "all" && paymentStatusFilter === "all" && (
             <Button link="/schools/new" icon={<Plus size={16} />} variant="primary" size="md">
-              Ajouter une École
+              Ajouter une Auto-École
             </Button>
           )}
         </div>

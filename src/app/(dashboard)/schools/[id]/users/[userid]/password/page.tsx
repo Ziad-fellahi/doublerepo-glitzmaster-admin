@@ -11,7 +11,7 @@ import Cookies from "js-cookie";
 import { API_BASE_URL } from "@/services/api";
 
 const formSchema = z.object({
-  password: z.string().min(6, "Le mot de passe doit contenir au moins 6 caractères"),
+  password: z.string().min(6, "Le mot de passe doit contenir au moins 8 caractères"),
   confirmPassword: z.string().min(6, "La confirmation est requise"),
 }).refine((data) => data.password === data.confirmPassword, {
   message: "Les mots de passe ne correspondent pas",

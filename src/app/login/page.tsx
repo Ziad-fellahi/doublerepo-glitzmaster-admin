@@ -35,7 +35,7 @@ export default function LoginPage() {
     }
 
     if (password.length < 6) {
-      setError("Le mot de passe doit contenir au moins 6 caractères");
+      setError("Le mot de passe doit contenir au moins 8 caractères");
       return;
     }
 

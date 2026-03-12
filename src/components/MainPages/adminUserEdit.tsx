@@ -123,7 +123,7 @@ export default function AdminUserEditPage({ userId }: AdminUserEditPageProps) {
     <section className="p-6">
       <TitleHeader
         title="Modifier un administrateur"
-        subtitle="Mettre a jour les informations du compte"
+          subtitle="Mettez a jour prenom, nom, email et role du compte puis enregistrez les changements"
       />
 
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">

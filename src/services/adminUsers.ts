@@ -5,12 +5,61 @@
 
 import { apiGet, apiPost, apiPatch, apiDelete } from './api';
 
+type AdminRole = 'SUPER_ADMIN' | 'OWNER';
+type AdminStatus = 'active' | 'unpaid' | 'pending';
+
+interface RawAdminUser {
+  _id?: unknown;
+  id?: unknown;
+  name?: unknown;
+  fullName?: unknown;
+  username?: unknown;
+  pseudo?: unknown;
+  prenom?: unknown;
+  firstName?: unknown;
+  firstname?: unknown;
+  nom?: unknown;
+  lastName?: unknown;
+  lastname?: unknown;
+  email?: unknown;
+  mail?: unknown;
+  emailAddress?: unknown;
+  role?: unknown;
+  roles?: unknown;
+  type?: unknown;
+  profile?: unknown;
+  profil?: unknown;
+  status?: unknown;
+  statut?: unknown;
+  lastLogin?: unknown;
+  last_login?: unknown;
+  derniere_connexion?: unknown;
+  derniereConnexion?: unknown;
+  lastConnexion?: unknown;
+  last_connection?: unknown;
+  createdAt?: unknown;
+  created_at?: unknown;
+  date_creation?: unknown;
+  dateCreation?: unknown;
+  created?: unknown;
+  createdOn?: unknown;
+}
+
+interface WrappedListResponse<T> {
+  data?: T[];
+  users?: T[];
+}
+
+interface WrappedSingleResponse<T> {
+  data?: T;
+}
+
 export interface AdminUser {
   id: string;
   name: string;
   email: string;
-  role: 'SUPER_ADMIN' | 'OWNER';
-  status: 'active' | 'unpaid' | 'pending';
+  role: AdminRole;
+  status: AdminStatus;
   lastLogin: string;
   createdAt: string;
 }
@@ -20,15 +69,15 @@ export interface CreateAdminUserPayload {
   prenom: string;
   email: string;
   password: string;
-  role: 'SUPER_ADMIN' | 'OWNER';
+  role: AdminRole;
 }
 
 export interface UpdateAdminUserPayload {
   prenom?: string;
   nom?: string;
   email?: string;
-  role?: 'SUPER_ADMIN' | 'OWNER';
-  status?: 'active' | 'unpaid' | 'pending';
+  role?: AdminRole;
+  status?: AdminStatus;
   subscriptionStatus?: 'active' | 'unpaid';
 }
 
@@ -38,7 +87,7 @@ export interface AdminUsersStats {
   adminCount: number;
 }
 
-function normalizeRole(input: unknown): AdminUser['role'] {
+function normalizeRole(input: unknown): AdminRole {
   const rawValue = Array.isArray(input) ? input[0] : input;
   const stringValue = String(rawValue || '').trim();
   const value = stringValue
@@ -46,17 +95,14 @@ function normalizeRole(input: unknown): AdminUser['role'] {
     .replace(/\s+/g, '_')
     .replace(/-+/g, '_');
 
-  console.log('🔄 normalizeRole:', { input, stringValue, value });
-
   // Le backend accepte: SUPER_ADMIN, OWNER
   if (['SUPER_ADMIN', 'SUPERADMIN', 'SUPER'].includes(value)) return 'SUPER_ADMIN';
   if (['OWNER', 'PROPRIETAIRE', 'PROPRIO'].includes(value)) return 'OWNER';
 
-  console.warn('⚠️ normalizeRole: Rôle non reconnu:', input, '-> Par défaut: OWNER');
   return 'OWNER';
 }
 
-function normalizeStatus(input: unknown): AdminUser['status'] {
+function normalizeStatus(input: unknown): AdminStatus {
   const rawValue = Array.isArray(input) ? input[0] : input;
   const value = String(rawValue || '')
     .toLowerCase()
@@ -75,20 +121,13 @@ function toSafeString(value: unknown, fallback = ''): string {
   return String(value);
 }
 
-function mapAdminUser(user: Record<string, unknown>): AdminUser {
+function mapAdminUser(user: RawAdminUser): AdminUser {
   const firstName = user.prenom || user.firstName || user.firstname;
   const lastName = user.nom || user.lastName || user.lastname;
   const fullName = [firstName, lastName].filter(Boolean).join(' ');
 
   const roleRaw = user.role || user.roles || user.type || user.profile || user.profil;
   const statusRaw = user.status || user.statut;
-
-  console.log('🔍 mapAdminUser DEBUG:', { 
-    id: user.id || user._id, 
-    name: user.name || fullName,
-    roleRaw,
-    statusRaw 
-  });
 
   return {
     id: toSafeString(user.id || user._id),
@@ -115,11 +154,6 @@ function mapAdminUser(user: Record<string, unknown>): AdminUser {
         'N/A'
     ),
   };
-}
-
-function toApiRole(role?: UpdateAdminUserPayload['role']): string | undefined {
-  if (!role) return undefined;
-  return role; // Déjà en format API (SUPER_ADMIN | OWNER)
 }
 
 function toApiUpdatePayload(
@@ -158,16 +192,12 @@ function toApiUpdatePayload(
     updatePayload.subscriptionStatus = payload.subscriptionStatus;
   }
 
-  console.log('✅ toApiUpdatePayload - INPUT:', JSON.stringify(payload, null, 2));
-  console.log('✅ toApiUpdatePayload - OUTPUT:', JSON.stringify(updatePayload, null, 2));
-  console.log('🟢 Champs envoyés au backend: [' + Object.keys(updatePayload).join(', ') + ']');
   return updatePayload;
 }
 
 function toApiCreatePayload(
   payload: CreateAdminUserPayload
 ): Record<string, unknown> {
-  console.log('🔄 FUNCTION CALLED: toApiCreatePayload - timestamp:', new Date().toISOString());
   const createPayload: Record<string, unknown> = {
     nom: payload.nom,
     prenom: payload.prenom,
@@ -176,8 +206,6 @@ function toApiCreatePayload(
     role: payload.role,
   };
 
-  console.log('📤 CREATE PAYLOAD INPUT:', JSON.stringify(payload, (key, value) => key === 'password' ? '***' : value, 2));
-  console.log('📤 CREATE PAYLOAD OUTPUT:', JSON.stringify(createPayload, (key, value) => key === 'password' ? '***' : value, 2));
   return createPayload;
 }
 
@@ -185,22 +213,22 @@ function toApiCreatePayload(
  * Récupère la liste de tous les utilisateurs administrateurs
  */
 export async function getAdminUsers(): Promise<AdminUser[]> {
-  try {
-    const response = await apiGet<any>('/admin/users');
-    // Mapper _id de MongoDB vers id
-    const users = Array.isArray(response) ? response : response?.data || [];
+  const response = await apiGet<RawAdminUser[] | WrappedListResponse<RawAdminUser>>('/admin/users');
+  const users = Array.isArray(response)
+    ? response
+    : response?.data || response?.users || [];
 
-    return users.map((user: Record<string, unknown>) => mapAdminUser(user));
-  } catch (error) {
-    console.error('Erreur lors de la récupération des utilisateurs admin:', error);
-    throw error;
-  }
+  return users.map((user) => mapAdminUser(user));
 }
 
 export async function getAdminUsersStats(): Promise<AdminUsersStats> {
   try {
-    const response = await apiGet<any>('/admin/users/stats');
-    const data = response?.data || response || {};
+    const response = await apiGet<
+      | { totalUsers?: number; ownerCount?: number; adminCount?: number }
+      | WrappedSingleResponse<{ totalUsers?: number; ownerCount?: number; adminCount?: number }>
+    >('/admin/users/stats');
+    const rawData = ('data' in response ? response.data : response) || {};
+    const data = rawData as { totalUsers?: number; ownerCount?: number; adminCount?: number };
 
     return {
       totalUsers: Number(data.totalUsers || 0),
@@ -221,38 +249,22 @@ export async function getAdminUsersStats(): Promise<AdminUsersStats> {
  * Récupère un utilisateur administrateur spécifique
  */
 export async function getAdminUserById(id: string): Promise<AdminUser> {
-  try {
-    const user = await apiGet<any>(`/admin/users/${id}`);
-    return mapAdminUser(user);
-  } catch (error) {
-    console.error(`Erreur lors de la récupération de l'utilisateur admin ${id}:`, error);
-    throw error;
-  }
+  const response = await apiGet<RawAdminUser | WrappedSingleResponse<RawAdminUser>>(
+    `/admin/users/${id}`,
+  );
+  return mapAdminUser((response as WrappedSingleResponse<RawAdminUser>)?.data || (response as RawAdminUser));
 }
 
 /**
  * Crée un nouvel utilisateur administrateur
  */
 export async function createAdminUser(payload: CreateAdminUserPayload): Promise<AdminUser> {
-  try {
-    console.log('DEBUG: createAdminUser received payload:', {
-      nom: payload.nom,
-      prenom: payload.prenom,
-      email: payload.email,
-      password: '***',
-      role: payload.role,
-    });
-    const createPayload = toApiCreatePayload(payload);
-    console.log('DEBUG: createAdminUser sending to API:', {
-      ...createPayload,
-      password: '***',
-    });
-    const newUser = await apiPost<any>('/admin/users', createPayload);
-    return mapAdminUser(newUser);
-  } catch (error) {
-    console.error('Erreur lors de la création d\'un utilisateur admin:', error);
-    throw error;
-  }
+  const createPayload = toApiCreatePayload(payload);
+  const response = await apiPost<RawAdminUser | WrappedSingleResponse<RawAdminUser>>(
+    '/admin/users',
+    createPayload,
+  );
+  return mapAdminUser((response as WrappedSingleResponse<RawAdminUser>)?.data || (response as RawAdminUser));
 }
 
 /**
@@ -262,34 +274,19 @@ export async function updateAdminUser(
   id: string,
   payload: UpdateAdminUserPayload
 ): Promise<AdminUser> {
-  try {
-    console.log('🔄 updateAdminUser - Payload reçu du formulaire:', JSON.stringify(payload, null, 2));
-    const updatePayload = toApiUpdatePayload(payload);
-    console.log('🔄 updateAdminUser - Payload transformé pour API:', JSON.stringify(updatePayload, null, 2));
-    console.log('🔴 Vérification: has field "name"?', 'name' in updatePayload);
-    console.log('🟢 Vérification: has field "nom"?', 'nom' in updatePayload);
-    console.log('🟢 Vérification: has field "prenom"?', 'prenom' in updatePayload);
-    const updatedUser = await apiPatch<any>(
-      `/admin/users/${id}`,
-      updatePayload
-    );
-    return mapAdminUser(updatedUser);
-  } catch (error) {
-    console.error(`Erreur lors de la mise à jour de l'utilisateur admin ${id}:`, error);
-    throw error;
-  }
+  const updatePayload = toApiUpdatePayload(payload);
+  const response = await apiPatch<RawAdminUser | WrappedSingleResponse<RawAdminUser>>(
+    `/admin/users/${id}`,
+    updatePayload,
+  );
+  return mapAdminUser((response as WrappedSingleResponse<RawAdminUser>)?.data || (response as RawAdminUser));
 }
 
 /**
  * Supprime un utilisateur administrateur
  */
 export async function deleteAdminUser(id: string): Promise<void> {
-  try {
-    await apiDelete<void>(`/admin/users/${id}`);
-  } catch (error) {
-    console.error(`Erreur lors de la suppression de l'utilisateur admin ${id}:`, error);
-    throw error;
-  }
+  await apiDelete<void>(`/admin/users/${id}`);
 }
 
 /**
@@ -298,24 +295,19 @@ export async function deleteAdminUser(id: string): Promise<void> {
  */
 export async function changeAdminUserStatus(
   id: string,
-  status: 'active' | 'unpaid' | 'pending'
+  status: AdminStatus
 ): Promise<AdminUser> {
-  try {
-    const statusMap: Record<string, string> = {
-      active: 'Actif',
-      unpaid: 'Impayé',
-      pending: 'En Attente',
-    };
-    const apiStatus = statusMap[status] || status;
-    const updatedUser = await apiPatch<any>(
-      `/admin/users/${id}`,
-      { status: apiStatus }
-    );
-    return mapAdminUser(updatedUser);
-  } catch (error) {
-    console.error(`Erreur lors du changement de statut de l'utilisateur ${id}:`, error);
-    throw error;
-  }
+  const statusMap: Record<string, string> = {
+    active: 'Actif',
+    unpaid: 'Impayé',
+    pending: 'En Attente',
+  };
+  const apiStatus = statusMap[status] || status;
+  const response = await apiPatch<RawAdminUser | WrappedSingleResponse<RawAdminUser>>(
+    `/admin/users/${id}`,
+    { status: apiStatus },
+  );
+  return mapAdminUser((response as WrappedSingleResponse<RawAdminUser>)?.data || (response as RawAdminUser));
 }
 
 /**
@@ -325,20 +317,11 @@ export async function changeAdminUserStatus(
  */
 export async function changeAdminUserRole(
   id: string,
-  role: 'SUPER_ADMIN' | 'OWNER'
+  role: AdminRole
 ): Promise<AdminUser> {
-  try {
-    // Le backend accepte EXACTEMENT: SUPER_ADMIN ou OWNER (avec ou sans underscore)
-    console.log('🔄 CHANGE ROLE: Envoi du rôle -', { id, role });
-    const updatedUser = await apiPatch<any>(
-      `/admin/users/${id}`,
-      { role } // role: 'SUPER_ADMIN' ou 'OWNER'
-    );
-    console.log('✅ CHANGE ROLE: Succès -', updatedUser);
-    return mapAdminUser(updatedUser);
-  } catch (error) {
-    console.error('❌ CHANGE ROLE ERROR:', error);
-    console.error(`Erreur lors du changement de rôle de l'utilisateur ${id}:`, error);
-    throw error;
-  }
+  const response = await apiPatch<RawAdminUser | WrappedSingleResponse<RawAdminUser>>(
+    `/admin/users/${id}`,
+    { role },
+  );
+  return mapAdminUser((response as WrappedSingleResponse<RawAdminUser>)?.data || (response as RawAdminUser));
 }

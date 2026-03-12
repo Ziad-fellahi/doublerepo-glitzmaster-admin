@@ -4,9 +4,11 @@ import TitleHeader from "../TitleHeader";
 import { Table } from "../Table";
 import Button from "../Button";
 import YearSelector from "../YearSelector";
-import { Download, Search, TrendingUp, Clock, AlertCircle, FileText, Info, Phone, Mail, Check, Building2, X, Calendar, ChevronDown, Pencil, Loader2 } from "lucide-react";
-import { useState, useEffect } from "react";
+import { Search, TrendingUp, Clock, AlertCircle, CheckCircle2, FileText, Info, Phone, Mail, Check, Building2, X, Calendar, ChevronDown, Pencil, Loader2 } from "lucide-react";
+import { useState, useEffect, useMemo } from "react";
+import { useSearchParams } from "next/navigation";
 import Cookies from 'js-cookie';
+import { toast } from "sonner";
 
 // Configuration de l'API avec fallback sécurisé
 const getApiUrl = (): string => {
@@ -69,13 +71,21 @@ interface SchoolPaymentSummary {
   cancelledCount: number;
 }
 
+type PaymentFilter = "all" | "paid" | "pending" | "overdue";
+
+const isPaymentFilter = (value: string): value is PaymentFilter => {
+  return value === "all" || value === "paid" || value === "pending" || value === "overdue";
+};
+
 export default function PaymentsPage() {
+  const searchParams = useSearchParams();
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedFilter, setSelectedFilter] = useState<string>("all");
+  const [selectedFilter, setSelectedFilter] = useState<PaymentFilter>("all");
   const [selectedYear, setSelectedYear] = useState<number>(2026);
   const [isLoading, setIsLoading] = useState(true);
   const [schools, setSchools] = useState<SchoolPaymentSummary[]>([]);
   const [rawPayments, setRawPayments] = useState<RawPayment[]>([]);
+  const [allPayments, setAllPayments] = useState<RawPayment[]>([]);
   const [userRole, setUserRole] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showOwnerInfo, setShowOwnerInfo] = useState<string | null>(null);
@@ -102,6 +112,29 @@ export default function PaymentsPage() {
     return "pending";
   };
 
+  // Statut visuel basé sur la date d'échéance, indépendamment du champ DB
+  const getVisualStatus = (payment: RawPayment): "paid" | "pending" | "overdue" => {
+    if (normalizeStatus(payment.status) === "paid") return "paid";
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const deadline = new Date(payment.dueDate ?? payment.createdAt ?? Date.now());
+    deadline.setHours(0, 0, 0, 0);
+    return deadline > today ? "pending" : "overdue";
+  };
+
+  // Version pour les résumés d'école (utilise lastPaymentStatus + lastDueDate)
+  const getVisualStatusFromDueDate = (
+    status: string,
+    dueDate: string | null,
+  ): "paid" | "pending" | "overdue" => {
+    if (normalizeStatus(status) === "paid") return "paid";
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const deadline = new Date(dueDate ?? Date.now());
+    deadline.setHours(0, 0, 0, 0);
+    return deadline > today ? "pending" : "overdue";
+  };
+
   const getEditableStatusClass = (status: "pending" | "paid" | "overdue") => {
     if (status === "paid") {
       return "bg-green-50 text-green-700";
@@ -113,6 +146,35 @@ export default function PaymentsPage() {
       return "bg-red-50 text-red-700";
     }
     return "bg-white text-slate-600";
+  };
+
+  const showStatusToast = (status: "paid" | "pending" | "overdue") => {
+    if (status === "paid") {
+      toast.custom(() => (
+        <div className="flex items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-800 shadow-sm">
+          <CheckCircle2 size={20} className="text-emerald-600" />
+          <span className="text-sm font-medium">Le paiement a bien été validé</span>
+        </div>
+      ));
+      return;
+    }
+
+    if (status === "pending") {
+      toast.custom(() => (
+        <div className="flex items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-amber-800 shadow-sm">
+          <Clock size={20} className="text-amber-600" />
+          <span className="text-sm font-medium">Statut mis à jour : En attente</span>
+        </div>
+      ));
+      return;
+    }
+
+    toast.custom(() => (
+      <div className="flex items-center gap-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-rose-800 shadow-sm">
+        <AlertCircle size={20} className="text-rose-600" />
+        <span className="text-sm font-medium">Statut mis à jour : En retard</span>
+      </div>
+    ));
   };
 
   // Fonction pour décoder le JWT et extraire le rôle
@@ -144,7 +206,6 @@ export default function PaymentsPage() {
 
     // Redirection vers login si pas SUPER_ADMIN
     if (role !== "SUPER_ADMIN") {
-      console.warn("Accès refusé : Vous devez être SUPER_ADMIN pour accéder à cette page");
       // Redirection immédiate
       Cookies.remove('token');
       Cookies.remove('refresh_token');
@@ -152,6 +213,19 @@ export default function PaymentsPage() {
       return;
     }
   }, []);
+
+  useEffect(() => {
+    const filterFromUrl = (searchParams.get("filter") || "").toLowerCase();
+
+    if (isPaymentFilter(filterFromUrl)) {
+      setSelectedFilter(filterFromUrl);
+      return;
+    }
+
+    if (!filterFromUrl) {
+      setSelectedFilter("all");
+    }
+  }, [searchParams]);
 
   // Fetch des paiements puis agrégation côté frontend par école
   const fetchSchoolsSummary = async () => {
@@ -176,16 +250,25 @@ export default function PaymentsPage() {
         return;
       }
 
-      const response = await fetch(`${API_BASE_URL}/payments?year=${selectedYear}`, {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${cleanToken}`,
-        },
-      });
+      const [responseByYear, responseGlobal] = await Promise.all([
+        fetch(`${API_BASE_URL}/payments?year=${selectedYear}`, {
+          method: "GET",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${cleanToken}`,
+          },
+        }),
+        fetch(`${API_BASE_URL}/payments`, {
+          method: "GET",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${cleanToken}`,
+          },
+        }),
+      ]);
 
       // Intercepteur 401 : Session expirée - Redirection immédiate
-      if (response.status === 401) {
+      if (responseByYear.status === 401 || responseGlobal.status === 401) {
         Cookies.remove('token');
         Cookies.remove('refresh_token');
         localStorage.clear(); // ✅ Vide complètement le localStorage au logout
@@ -194,22 +277,32 @@ export default function PaymentsPage() {
         return new Promise(() => {}); // Stoppe l'exécution
       }
 
-      if (!response.ok) {
-        setError(`Erreur serveur ${response.status}`);
+      if (!responseByYear.ok || !responseGlobal.ok) {
+        const status = responseByYear.ok ? responseGlobal.status : responseByYear.status;
+        setError(`Erreur serveur ${status}`);
         setRawPayments([]);
+        setAllPayments([]);
         setSchools([]);
         return;
       }
 
-      const result = await response.json();
-      const rawPayments: RawPayment[] = Array.isArray(result)
-        ? result
-        : Array.isArray(result?.data)
-        ? result.data
+      const resultByYear = await responseByYear.json();
+      const resultGlobal = await responseGlobal.json();
+
+      const yearPayments: RawPayment[] = Array.isArray(resultByYear)
+        ? resultByYear
+        : Array.isArray(resultByYear?.data)
+        ? resultByYear.data
+        : [];
+
+      const globalPayments: RawPayment[] = Array.isArray(resultGlobal)
+        ? resultGlobal
+        : Array.isArray(resultGlobal?.data)
+        ? resultGlobal.data
         : [];
 
       const groups = new Map<string, SchoolPaymentSummary>();
-      rawPayments.forEach((payment) => {
+      yearPayments.forEach((payment) => {
         const schoolRef = payment.schoolId;
         const schoolId = typeof schoolRef === "string" ? schoolRef : schoolRef?._id;
 
@@ -234,6 +327,7 @@ export default function PaymentsPage() {
 
         const amount = Number(payment.amount || 0);
         const status = normalizeStatus(payment.status);
+        const visualStatus = getVisualStatus(payment);
         const paidDate = payment.paidDate || null;
         const dueDate = payment.dueDate || payment.createdAt || null;
         const lastPaymentAmount = Number(payment.lastPayment?.amount || 0);
@@ -258,27 +352,28 @@ export default function PaymentsPage() {
         const summary = groups.get(schoolId)!;
 
         // Toujours calculer le total à partir des paiements "paid"
-        if (status === "paid") {
+        if (visualStatus === "paid") {
           summary.totalPaidLifetime += amount;
         }
 
         summary.currentAmount = lastPaymentAmount;
 
-        if (status === "paid") summary.paidCount += 1;
-        if (status === "pending") summary.pendingCount += 1;
-        if (status === "overdue") summary.overdueCount += 1;
+        if (visualStatus === "paid") summary.paidCount += 1;
+        if (visualStatus === "pending") summary.pendingCount += 1;
+        if (visualStatus === "overdue") summary.overdueCount += 1;
         if (status === "cancelled") summary.cancelledCount += 1;
 
         const currentTimestamp = summary.lastDueDate ? new Date(summary.lastDueDate).getTime() : 0;
         const nextTimestamp = dueDate ? new Date(dueDate).getTime() : 0;
         if (nextTimestamp >= currentTimestamp) {
-          summary.lastPaymentStatus = status;
+          summary.lastPaymentStatus = visualStatus;
           summary.lastPaymentDate = paidDate;
           summary.lastDueDate = dueDate;
         }
       });
 
-      setRawPayments(rawPayments);
+      setRawPayments(yearPayments);
+      setAllPayments(globalPayments);
       setSchools(Array.from(groups.values()));
     } catch (error) {
       const errorMsg = error instanceof Error ? error.message : "Erreur lors du chargement";
@@ -288,6 +383,7 @@ export default function PaymentsPage() {
         setError("Impossible de charger les paiements.");
       }
       setRawPayments([]);
+      setAllPayments([]);
       setSchools([]);
     } finally {
       setIsLoading(false);
@@ -314,10 +410,8 @@ export default function PaymentsPage() {
       }
 
       const data = await response.json();
-      console.log(`📚 Détails école ${schoolId}:`, data);
       setSchoolPayments(data);
     } catch (error) {
-      console.error('Erreur chargement détails école:', error);
       setError('Impossible de charger les détails de l\'école');
     } finally {
       setLoadingSchoolDetails(false);
@@ -326,8 +420,29 @@ export default function PaymentsPage() {
 
   const handleUpdatePaymentStatus = async (
     paymentId: string,
-    newStatus: "paid" | "pending" | "overdue"
+    newStatus: "paid" | "pending" | "overdue",
+    dueDate?: string | null,
   ) => {
+    const today = new Date();
+    const deadline = new Date(dueDate ?? Date.now());
+
+    // Exception : PAID reste toujours autorise, quelle que soit la date.
+    if (newStatus !== "paid") {
+      if (newStatus === "overdue" && deadline > today) {
+        toast.error("Impossible : La date d'échéance n'est pas encore dépassée.");
+        setEditingPaymentId(null);
+        return;
+      }
+
+      if (newStatus === "pending" && deadline < today) {
+        toast.error(
+          "Impossible : Ce paiement est déjà considéré en retard car l'échéance est dépassée.",
+        );
+        setEditingPaymentId(null);
+        return;
+      }
+    }
+
     const token = getCleanToken();
 
     if (!token) {
@@ -357,8 +472,9 @@ export default function PaymentsPage() {
       );
 
       await fetchSchoolsSummary();
+
+      showStatusToast(newStatus);
     } catch (error) {
-      console.error("Erreur changement statut:", error);
       setError("Impossible de modifier le statut du paiement");
     } finally {
       setUpdatingPaymentId(null);
@@ -379,9 +495,13 @@ export default function PaymentsPage() {
       .filter(Boolean)
   ).size;
 
-  const stats = {
-    paid: rawPayments
-      .filter((p) => normalizeStatus(p.status) === "paid")
+  const stats = useMemo(() => {
+    // Filtre par année de l'échéance du paiement
+    const getPaymentYear = (p: RawPayment): number =>
+      new Date(p.dueDate ?? p.createdAt ?? Date.now()).getFullYear();
+
+    const paid = allPayments
+      .filter((p) => getVisualStatus(p) === "paid" && getPaymentYear(p) === selectedYear)
       .reduce(
         (acc, p) => {
           acc.total += Number(p.amount) || 0;
@@ -389,9 +509,10 @@ export default function PaymentsPage() {
           return acc;
         },
         { total: 0, count: 0 }
-      ),
-    pending: rawPayments
-      .filter((p) => normalizeStatus(p.status) === "pending")
+      );
+
+    const pending = allPayments
+      .filter((p) => getVisualStatus(p) === "pending" && getPaymentYear(p) === selectedYear)
       .reduce(
         (acc, p) => {
           acc.total += Number(p.amount) || 0;
@@ -399,9 +520,10 @@ export default function PaymentsPage() {
           return acc;
         },
         { total: 0, count: 0 }
-      ),
-    overdue: rawPayments
-      .filter((p) => normalizeStatus(p.status) === "overdue")
+      );
+
+    const overdue = allPayments
+      .filter((p) => getVisualStatus(p) === "overdue" && getPaymentYear(p) === selectedYear)
       .reduce(
         (acc, p) => {
           acc.total += Number(p.amount) || 0;
@@ -409,53 +531,10 @@ export default function PaymentsPage() {
           return acc;
         },
         { total: 0, count: 0 }
-      ),
-  };
+      );
 
-  // Debug: Log pour vérifier les données
-  useEffect(() => {
-    if (rawPayments.length > 0) {
-      const paidPayments = rawPayments.filter(p => normalizeStatus(p.status) === "paid");
-      const totalPaid = paidPayments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
-      console.log("📊 Paiements chargés:", rawPayments.length);
-      console.log("💰 Paiements payés:", paidPayments.length);
-      console.log("💰 Total payé calculé:", totalPaid);
-      console.log("🔍 Exemple de paiement:", rawPayments[0]);
-    }
-  }, [rawPayments.length]);
-
-  const statusLabels: Record<string, string> = {
-    paid: "Payé",
-    pending: "En attente",
-    overdue: "En retard",
-    cancelled: "Annulé",
-  };
-
-  const statusColors: Record<string, string> = {
-    paid: "bg-green-100 text-green-800",
-    pending: "bg-yellow-100 text-yellow-800",
-    overdue: "bg-red-100 text-red-800",
-    cancelled: "bg-gray-100 text-gray-700",
-  };
-
-  // Fonction utilitaire pour obtenir les styles dynamiques du statut (lecture seule)
-  const getStatusStyles = (status: string | undefined) => {
-    if (!status) return "bg-gray-100 text-gray-800 border-gray-300";
-    
-    const normalizedStatus = status.toLowerCase();
-    
-    if (normalizedStatus === "paid" || normalizedStatus === "payé") {
-      return "bg-green-100 text-green-800 border-green-300";
-    } else if (normalizedStatus === "pending" || normalizedStatus === "en attente") {
-      return "bg-yellow-100 text-yellow-800 border-yellow-300";
-    } else if (normalizedStatus === "overdue" || normalizedStatus === "en retard") {
-      return "bg-red-100 text-red-800 border-red-300";
-    } else if (normalizedStatus === "cancelled" || normalizedStatus === "annulé" || normalizedStatus === "annule" || normalizedStatus === "rejected" || normalizedStatus === "refuse" || normalizedStatus === "refusé") {
-      return "bg-gray-100 text-gray-700 border-gray-300";
-    }
-    
-    return "bg-gray-100 text-gray-800 border-gray-300";
-  };
+    return { paid, pending, overdue };
+  }, [allPayments, selectedYear]);
 
   // Badge de statut (non modifiable dans la vue principale)
   const getStatusBadge = (status: string | undefined) => {
@@ -509,6 +588,24 @@ export default function PaymentsPage() {
     return matchesSearch && matchesFilter;
   });
 
+  const getSummaryCardClass = (filter: PaymentFilter, baseClass: string, activeClass: string) => {
+    const isDefaultTotalActive = selectedFilter === "all" && filter === "all";
+    const isExplicitFilterActive = selectedFilter !== "all" && selectedFilter === filter;
+    const isActive = isDefaultTotalActive || isExplicitFilterActive;
+
+    if (isActive) {
+      return `${baseClass} ${activeClass} scale-105 border-2 shadow-inner`;
+    }
+
+    if (selectedFilter === "all") {
+      return filter === "all"
+        ? `${baseClass} hover:-translate-y-1 hover:shadow-lg`
+        : `${baseClass} opacity-60 grayscale-[0.5] hover:-translate-y-1 hover:shadow-lg`;
+    }
+
+    return `${baseClass} opacity-50 grayscale-[0.5] hover:-translate-y-1 hover:shadow-lg`;
+  };
+
   // Protection de rendu : Ne rien afficher si pas SUPER_ADMIN
   if (userRole === null || userRole !== "SUPER_ADMIN") {
     return (
@@ -527,7 +624,7 @@ export default function PaymentsPage() {
         <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
           <TitleHeader
             title="Liste des paiements"
-            subtitle="Gérez les paiements "
+            subtitle="Consultez l'historique des paiements et mettez a jour les statuts"
           />
           <div className="flex items-center gap-3 lg:ml-auto self-center lg:self-auto">
             <YearSelector 
@@ -550,7 +647,15 @@ export default function PaymentsPage() {
 
         {/* --- INFOS DU DASHBOARD (CARTES) --- */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="p-4 bg-blue-50 border border-blue-100 rounded-xl flex items-center gap-4">
+          <button
+            type="button"
+            onClick={() => setSelectedFilter("all")}
+            className={getSummaryCardClass(
+              "all",
+              "p-4 bg-blue-50 border border-blue-100 rounded-xl flex items-center gap-4 text-left transition-all duration-200 cursor-pointer",
+              "border-blue-500 shadow-[0_0_15px_-3px_rgba(59,130,246,0.45)]"
+            )}
+          >
             <div className="p-2 bg-white rounded-lg text-blue-600 shadow-sm"><Building2 size={20}/></div>
             <div>
               <p className="text-xs text-blue-700 font-bold uppercase">Total Auto-écoles</p>
@@ -558,8 +663,16 @@ export default function PaymentsPage() {
                 {isLoading ? "..." : totalSchoolsCount || 0}
               </p>
             </div>
-          </div>
-          <div className="p-4 bg-green-50 border border-green-100 rounded-xl flex items-center gap-4">
+          </button>
+          <button
+            type="button"
+            onClick={() => setSelectedFilter("paid")}
+            className={getSummaryCardClass(
+              "paid",
+              "p-4 bg-green-50 border border-green-100 rounded-xl flex items-center gap-4 text-left transition-all duration-200 cursor-pointer",
+              "border-green-500 shadow-[0_0_15px_-3px_rgba(34,197,94,0.45)]"
+            )}
+          >
             <div className="p-2 bg-white rounded-lg text-green-600 shadow-sm"><TrendingUp size={20}/></div>
             <div>
               <p className="text-xs text-green-700 font-bold uppercase">Encaissé</p>
@@ -568,8 +681,16 @@ export default function PaymentsPage() {
                 <span className="text-sm font-medium opacity-70">({isLoading ? "..." : stats.paid.count})</span>
               </p>
             </div>
-          </div>
-          <div className="p-4 bg-yellow-50 border border-yellow-100 rounded-xl flex items-center gap-4">
+          </button>
+          <button
+            type="button"
+            onClick={() => setSelectedFilter("pending")}
+            className={getSummaryCardClass(
+              "pending",
+              "p-4 bg-yellow-50 border border-yellow-100 rounded-xl flex items-center gap-4 text-left transition-all duration-200 cursor-pointer",
+              "border-yellow-500 shadow-[0_0_15px_-3px_rgba(245,158,11,0.45)]"
+            )}
+          >
             <div className="p-2 bg-white rounded-lg text-yellow-600 shadow-sm"><Clock size={20}/></div>
             <div>
               <p className="text-xs text-yellow-700 font-bold uppercase">En attente</p>
@@ -578,8 +699,16 @@ export default function PaymentsPage() {
                 <span className="text-sm font-medium opacity-70">({isLoading ? "..." : stats.pending.count})</span>
               </p>
             </div>
-          </div>
-          <div className="p-4 bg-red-50 border border-red-100 rounded-xl flex items-center gap-4">
+          </button>
+          <button
+            type="button"
+            onClick={() => setSelectedFilter("overdue")}
+            className={getSummaryCardClass(
+              "overdue",
+              "p-4 bg-red-50 border border-red-100 rounded-xl flex items-center gap-4 text-left transition-all duration-200 cursor-pointer",
+              "border-red-500 shadow-[0_0_15px_-3px_rgba(239,68,68,0.45)]"
+            )}
+          >
             <div className="p-2 bg-white rounded-lg text-red-600 shadow-sm"><AlertCircle size={20}/></div>
             <div>
               <p className="text-xs text-red-700 font-bold uppercase">En retard</p>
@@ -588,10 +717,10 @@ export default function PaymentsPage() {
                 <span className="text-sm font-medium opacity-70">({isLoading ? "..." : stats.overdue.count})</span>
               </p>
             </div>
-          </div>
+          </button>
         </div>
 
-        {/* --- RECHERCHE ET FILTRES --- */}
+        {/* --- RECHERCHE --- */}
         <div className="flex flex-col lg:flex-row gap-4">
           <div className="flex-1 relative">
             <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
@@ -602,18 +731,6 @@ export default function PaymentsPage() {
               placeholder="Rechercher une Auto-école..."
               className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none"
             />
-          </div>
-          <div className="flex gap-2">
-            {["all", "paid", "pending", "overdue"].map((key) => (
-              <Button
-                key={key}
-                size="sm"
-                onClick={() => setSelectedFilter(key)}
-                variant={selectedFilter === key ? "primary" : "secondary"}
-              >
-                {key === "all" ? "Tous" : statusLabels[key]}
-              </Button>
-            ))}
           </div>
         </div>
 
@@ -717,9 +834,11 @@ export default function PaymentsPage() {
                       )}
                     </div>
                   </Table.Cell>
-                  <Table.Cell className="font-medium">{school.currentAmount || 0} €</Table.Cell>
+                  <Table.Cell className="font-medium">
+                    {new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(school.currentAmount || 0)}
+                  </Table.Cell>
                   <Table.Cell className="font-black text-indigo-700 bg-indigo-50/30 italic">
-                    {school.totalPaidLifetime} €
+                    {new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(school.totalPaidLifetime || 0)}
                   </Table.Cell>
                   <Table.Cell>
                     {getStatusBadge(school.lastPaymentStatus)}
@@ -830,8 +949,21 @@ export default function PaymentsPage() {
 
                           <div className="space-y-2">
                             {paymentsByYear[year].map((payment) => {
+                              const visualStatus = getVisualStatus(payment);
                               const currentStatus = normalizeStatus(payment.status);
-                              const selectValue = currentStatus === "cancelled" ? "pending" : currentStatus;
+                              const today = new Date();
+                              today.setHours(0, 0, 0, 0);
+                              const deadline = new Date(payment.dueDate ?? payment.createdAt ?? Date.now());
+                              deadline.setHours(0, 0, 0, 0);
+                              const isFutureDeadline = deadline > today;
+                              const isPastDeadline = deadline < today;
+
+                              const selectValue: "paid" | "pending" | "overdue" =
+                                currentStatus === "paid"
+                                  ? "paid"
+                                  : isFutureDeadline
+                                    ? "pending"
+                                    : "overdue";
 
                               return (
                               <div
@@ -841,15 +973,23 @@ export default function PaymentsPage() {
                                 <div className="flex justify-between items-center gap-3">
                                   <div className="flex-1">
                                     <div className="flex items-center gap-3 mb-2">
-                                      {getStatusBadge(payment.status)}
+                                      {getStatusBadge(visualStatus)}
                                       <span className="text-sm text-gray-600">
                                         Échéance: {payment.dueDate ? new Date(payment.dueDate).toLocaleDateString('fr-FR') : 'N/A'}
                                       </span>
                                     </div>
                                     <p className="text-2xl font-bold text-gray-900">{payment.amount} €</p>
-                                    {payment.paidDate && (
+                                    {visualStatus === "paid" ? (
                                       <p className="text-xs text-green-600 mt-1">
-                                        Payé le {new Date(payment.paidDate).toLocaleDateString('fr-FR')}
+                                        Payé le : {payment.paidDate ? new Date(payment.paidDate).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'N/A'}
+                                      </p>
+                                    ) : visualStatus === "overdue" ? (
+                                      <p className="text-xs text-red-500 mt-1">
+                                        Dû depuis le : {payment.dueDate ? new Date(payment.dueDate).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'N/A'}
+                                      </p>
+                                    ) : (
+                                      <p className="text-xs text-orange-500 mt-1">
+                                        Attendu le : {payment.dueDate ? new Date(payment.dueDate).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'N/A'}
                                       </p>
                                     )}
                                   </div>
@@ -867,7 +1007,8 @@ export default function PaymentsPage() {
                                           onChange={(e) => {
                                             handleUpdatePaymentStatus(
                                               payment._id,
-                                              e.target.value as "paid" | "pending" | "overdue"
+                                              e.target.value as "paid" | "pending" | "overdue",
+                                              payment.dueDate ?? payment.createdAt ?? null,
                                             );
                                             setEditingPaymentId(null);
                                           }}
@@ -879,9 +1020,13 @@ export default function PaymentsPage() {
                                           className={`appearance-none border border-blue-400 ring-2 ring-blue-100 text-sm font-medium rounded-lg shadow-sm pl-3 pr-9 py-2 outline-none animate-in fade-in zoom-in-95 duration-200 ${getEditableStatusClass(selectValue)}`}
                                           autoFocus
                                         >
-                                          <option value="pending" className="bg-orange-50 text-orange-700">En attente</option>
+                                          {!isPastDeadline ? (
+                                            <option value="pending" className="bg-orange-50 text-orange-700">En attente</option>
+                                          ) : null}
                                           <option value="paid" className="bg-green-50 text-green-700">Validé</option>
-                                          <option value="overdue" className="bg-red-50 text-red-700">En retard</option>
+                                          {!isFutureDeadline ? (
+                                            <option value="overdue" className="bg-red-50 text-red-700">En retard</option>
+                                          ) : null}
                                         </select>
                                         <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
                                       </div>

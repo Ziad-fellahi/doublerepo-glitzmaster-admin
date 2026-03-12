@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import TitleHeader from "../TitleHeader";
-import Button from "../Button";
 import { api, handleUnauthorized } from "@/services/api";
 import Cookies from "js-cookie";
 
@@ -185,6 +184,14 @@ export default function ServiceClientsPage() {
     [contacts, statusFilter]
   );
 
+  const statusCounts = useMemo(
+    () => ({
+      pending: contacts.filter((contact) => contact.status === "pending").length,
+      resolved: contacts.filter((contact) => contact.status === "resolved").length,
+    }),
+    [contacts]
+  );
+
   const hasContacts = useMemo(() => filteredContacts.length > 0, [filteredContacts]);
 
   // Log pour debug : afficher le statut des contacts
@@ -202,24 +209,51 @@ export default function ServiceClientsPage() {
     <section className="bg-white rounded-lg p-4 lg:p-6 space-y-6">
       <TitleHeader
         title="Service Clients"
-        subtitle="Gérez les messages reçus depuis le formulaire de contact"
+        subtitle="Consultez les messages, filtrez par statut et priorite, puis mettez a jour le traitement"
       />
 
-      <div className="flex gap-2">
-        <Button
-          size="sm"
-          variant={statusFilter === "pending" ? "primary" : "secondary"}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <button
+          type="button"
           onClick={() => setStatusFilter("pending")}
+          className={`rounded-lg border p-3.5 text-left transition-all duration-200 ${
+            statusFilter === "pending"
+              ? "scale-[1.02] border-yellow-400 bg-gradient-to-br from-yellow-100 to-amber-100 shadow-[0_0_18px_-4px_rgba(234,179,8,0.45)]"
+              : "border-yellow-200 bg-gradient-to-br from-yellow-50 to-amber-50 opacity-90 hover:-translate-y-0.5 hover:shadow-md"
+          }`}
         >
-          En attente
-        </Button>
-        <Button
-          size="sm"
-          variant={statusFilter === "resolved" ? "primary" : "secondary"}
+          <div className="mb-1.5 flex items-center justify-between">
+            <span className="text-xs font-bold uppercase tracking-wide text-yellow-800">
+              En attente
+            </span>
+            <span className="rounded-full bg-white/80 px-2 py-0.5 text-[11px] font-semibold text-yellow-700 shadow-sm">
+              {statusCounts.pending}
+            </span>
+          </div>
+          <p className="text-xl font-black text-yellow-900">{statusCounts.pending}</p>
+          <p className="mt-0.5 text-[11px] font-medium text-yellow-700">Messages a traiter</p>
+        </button>
+
+        <button
+          type="button"
           onClick={() => setStatusFilter("resolved")}
+          className={`rounded-lg border p-3.5 text-left transition-all duration-200 ${
+            statusFilter === "resolved"
+              ? "scale-[1.02] border-green-400 bg-gradient-to-br from-green-100 to-emerald-100 shadow-[0_0_18px_-4px_rgba(34,197,94,0.45)]"
+              : "border-green-200 bg-gradient-to-br from-green-50 to-emerald-50 opacity-90 hover:-translate-y-0.5 hover:shadow-md"
+          }`}
         >
-          Résolus
-        </Button>
+          <div className="mb-1.5 flex items-center justify-between">
+            <span className="text-xs font-bold uppercase tracking-wide text-green-800">
+              Resolus
+            </span>
+            <span className="rounded-full bg-white/80 px-2 py-0.5 text-[11px] font-semibold text-green-700 shadow-sm">
+              {statusCounts.resolved}
+            </span>
+          </div>
+          <p className="text-xl font-black text-green-900">{statusCounts.resolved}</p>
+          <p className="mt-0.5 text-[11px] font-medium text-green-700">Messages traites</p>
+        </button>
       </div>
 
       {error && (
@@ -240,7 +274,7 @@ export default function ServiceClientsPage() {
                 <th className="w-20 text-left px-2 py-2.5 text-gray-700">Date</th>
                 <th className="w-32 text-left px-2 py-2.5 text-gray-700">Client</th>
                 <th className="text-left px-2 py-2.5 text-gray-700">Sujet & Message</th>
-                <th className="w-24 text-center px-2 py-2.5 text-gray-700">Statut</th>
+                <th className="w-28 text-center px-2 py-2.5 text-gray-700">Statut</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200">
@@ -275,21 +309,21 @@ export default function ServiceClientsPage() {
                       </div>
                     </div>
                   </td>
-                  <td className="w-24 px-2 py-2.5 text-center align-top">
+                  <td className="w-28 px-2 py-2.5 text-center align-top">
                     <button
                       type="button"
                       onClick={() => toggleStatus(contact.id, contact.status)}
                       disabled={updatingContactId === contact.id}
                       onMouseEnter={() => setHoveredContactId(contact.id)}
                       onMouseLeave={() => setHoveredContactId(null)}
-                      className={`appearance-none border-0 p-0 cursor-pointer text-xs font-medium transition-all duration-300 ease-in-out px-2 py-1 rounded-full ${
+                      className={`inline-flex items-center justify-center cursor-pointer whitespace-nowrap text-sm font-semibold transition-all duration-300 ease-in-out px-2.5 py-1.5 rounded-full shadow-sm ${
                         contact.status === "pending"
                           ? hoveredContactId === contact.id
-                            ? "bg-green-600 text-white"
-                            : "text-amber-600"
+                            ? "bg-green-600 border border-green-600 text-white shadow-md"
+                            : "bg-amber-100 border border-amber-300 text-amber-800"
                           : hoveredContactId === contact.id
-                            ? "bg-orange-600 text-white"
-                            : "text-green-700"
+                            ? "bg-orange-600 border border-orange-600 text-white shadow-md"
+                            : "bg-green-100 border border-green-300 text-green-800"
                       } disabled:opacity-50 disabled:cursor-not-allowed`}
                     >
                       {contact.status === "pending"

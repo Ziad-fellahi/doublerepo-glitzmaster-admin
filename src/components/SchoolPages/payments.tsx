@@ -68,8 +68,6 @@ export default function PaymentsPage() {
         return;
       }
 
-      console.log("🔍 Fetching payments for school:", schoolId);
-
       try {
         const response = await fetch(
           `${process.env.NEXT_PUBLIC_API_URL}/payments/school/${schoolId}`,
@@ -80,11 +78,8 @@ export default function PaymentsPage() {
           }
         );
 
-        console.log("📡 Response status:", response.status);
-
         if (!response.ok) {
-          const errorText = await response.text();
-          console.error("❌ Error response:", errorText);
+          await response.text();
           toast.error("Erreur", {
             description: `Impossible de charger les paiements (${response.status})`,
           });
@@ -92,11 +87,8 @@ export default function PaymentsPage() {
         }
 
         const data = await response.json();
-        console.log("✅ Payments received:", data);
-        console.log("📊 Number of payments:", data.length);
         setPayments(data);
       } catch (error) {
-        console.error("❌ Erreur de récupération:", error);
         toast.error("Erreur réseau", {
           description: "Le serveur est injoignable.",
         });
@@ -142,7 +134,6 @@ export default function PaymentsPage() {
       );
       toast.success("Succès", { description: "Paiement marqué comme payé." });
     } catch (error) {
-      console.error("Erreur:", error);
       toast.error("Erreur", { description: "Une erreur s'est produite." });
     } finally {
       setActionLoading(null);
@@ -206,7 +197,18 @@ export default function PaymentsPage() {
               {groupedPayments[year]
                 .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
                 .map((payment) => {
-                  const statusInfo = statusConfig[payment.status];
+                  // Statut visuel basé sur la date d'échéance, indépendamment du champ DB
+                  const today = new Date();
+                  today.setHours(0, 0, 0, 0);
+                  const deadline = new Date(payment.dueDate ?? payment.createdAt);
+                  deadline.setHours(0, 0, 0, 0);
+                  const visualKey: "paid" | "pending" | "overdue" =
+                    payment.status === "paid"
+                      ? "paid"
+                      : deadline > today
+                      ? "pending"
+                      : "overdue";
+                  const statusInfo = statusConfig[visualKey];
                   const StatusIcon = statusInfo.icon;
 
                   return (
@@ -234,10 +236,20 @@ export default function PaymentsPage() {
                             <Calendar size={12} />
                             Échéance: {formatDate(payment.dueDate)}
                           </span>
-                          {payment.paidDate && (
-                            <span className="flex items-center gap-1">
+                          {payment.status === "paid" ? (
+                            <span className="flex items-center gap-1 text-green-600">
                               <CheckCircle size={12} />
-                              Payé le: {formatDate(payment.paidDate)}
+                              Payé le : {formatDate(payment.paidDate ?? payment.createdAt)}
+                            </span>
+                          ) : visualKey === "overdue" ? (
+                            <span className="flex items-center gap-1 text-red-500">
+                              <AlertCircle size={12} />
+                              Dû depuis le : {formatDate(payment.dueDate)}
+                            </span>
+                          ) : (
+                            <span className="flex items-center gap-1 text-orange-500">
+                              <Clock size={12} />
+                              Attendu le : {formatDate(payment.dueDate)}
                             </span>
                           )}
                         </div>
