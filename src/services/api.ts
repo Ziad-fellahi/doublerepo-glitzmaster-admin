@@ -67,10 +67,16 @@ function getAuthToken(): string | null {
 async function getErrorMessage(response: Response): Promise<string> {
   try {
     const data = await response.json();
+    // NestJS ValidationPipe returns { message: 'Erreur de validation', errors: string[] }
+    if (Array.isArray(data.errors) && data.errors.length > 0) {
+      return data.errors.join(' | ');
+    }
+    if (Array.isArray(data.message)) {
+      return data.message.join(' | ');
+    }
     return (
       data.message ||
       data.error ||
-      data.errors?.[0]?.message ||
       `Erreur serveur ${response.status}`
     );
   } catch {

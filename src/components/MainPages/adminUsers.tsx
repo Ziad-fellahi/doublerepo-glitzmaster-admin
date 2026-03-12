@@ -4,7 +4,6 @@ import TitleHeader from "../TitleHeader";
 import { Table } from "../Table";
 import Button from "../Button";
 import {
-  Edit,
   Trash,
   User,
   Shield,
@@ -12,7 +11,6 @@ import {
   Search,
   Download,
   X,
-  Settings,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -72,18 +70,20 @@ const normalizeComputedStatus = (
 
 // Function to format ISO date to YYYY-MM-DD HH:mm:ss
 const formatDate = (dateString: string | undefined): string => {
-  if (!dateString) return "";
+  if (!dateString || dateString === "Inconnue" || dateString === "N/A") return "-";
   try {
     const date = new Date(dateString);
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
-    const hours = String(date.getHours()).padStart(2, "0");
-    const minutes = String(date.getMinutes()).padStart(2, "0");
-    const seconds = String(date.getSeconds()).padStart(2, "0");
-    return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
+    if (Number.isNaN(date.getTime())) return "-";
+
+    return date.toLocaleString("fr-FR", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
   } catch {
-    return dateString;
+    return "-";
   }
 };
 
@@ -137,6 +137,27 @@ const getRoleIconConfig = (role?: string) => {
   };
 };
 
+const normalizeRoleFilter = (role?: string): "ADMIN" | "OWNER" | null => {
+  const normalizedRole = String(role || "")
+    .trim()
+    .toUpperCase();
+
+  if (
+    normalizedRole === "ADMIN" ||
+    normalizedRole === "ROLE_ADMIN" ||
+    normalizedRole === "SUPER_ADMIN" ||
+    normalizedRole.includes("ADMIN")
+  ) {
+    return "ADMIN";
+  }
+
+  if (normalizedRole === "OWNER") {
+    return "OWNER";
+  }
+
+  return null;
+};
+
 export default function AdminUsersPage() {
   const router = useRouter();
   const [users, setUsers] = useState<AdminUser[]>([]);
@@ -149,11 +170,10 @@ export default function AdminUsersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [filterRole, setFilterRole] = useState<"ADMIN" | "OWNER" | null>(null);
   const [selectedUsers, setSelectedUsers] = useState<string[]>([]);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
-  const [openMenuUserId, setOpenMenuUserId] = useState<string | null>(null);
   const [userRole, setUserRole] = useState<string | null>(null);
-  const [isDeleting, setIsDeleting] = useState<string | null>(null);
   const [isDeletingMultiple, setIsDeletingMultiple] = useState(false);
 
   // Charger les utilisateurs au montage du composant
@@ -250,7 +270,7 @@ export default function AdminUsersPage() {
           role: user.role || "viewer",
           status: normalizeComputedStatus(user.status),
           lastLogin: user.lastLogin ? new Date(user.lastLogin).toLocaleString("fr-FR") : "Jamais",
-          createdAt: user.createdAt ? new Date(user.createdAt).toLocaleDateString("fr-FR") : "Inconnue",
+          createdAt: user.createdAt || user.created_at || user.date_creation || user.dateCreation || undefined,
           // Ne PAS inclure: token, password, __v, ou autres données sensibles
         };
       });
@@ -285,59 +305,17 @@ export default function AdminUsersPage() {
 
   
 
-  const filteredUsers = users.filter(
-    (user) =>
+  const filteredUsers = users.filter((user) => {
+    const matchesSearch =
       user.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      user.email?.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+      user.email?.toLowerCase().includes(searchQuery.toLowerCase());
 
-  const handleDelete = async (userId: string) => {
-    if (!userId) {
-      setError("ID utilisateur invalide");
-      return;
-    }
+    const matchesRole = !filterRole || normalizeRoleFilter(user.role) === filterRole;
 
-    if (confirm("Êtes-vous sûr de vouloir supprimer cet utilisateur ?")) {
-      try {
-        setIsDeleting(userId);
-        setError(null);
-        const cleanToken = getCleanToken();
+    return matchesSearch && matchesRole;
+  });
 
-        if (!cleanToken) {
-          throw new Error("Token d'authentification non trouvé");
-        }
 
-        const response = await fetch(`${API_BASE_URL}/admin/users/${userId}`, {
-          method: "DELETE",
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${cleanToken}`,
-          },
-        });
-
-        if (response.status === 401 || response.status === 403) {
-          throw new Error("Session expirée ou accès non autorisé");
-        }
-
-        if (!response.ok) {
-          throw new Error(`Erreur HTTP: ${response.status}`);
-        }
-
-        // Mise à jour optimiste
-        setUsers((prevUsers) => prevUsers.filter((u) => u.id !== userId));
-        console.log("Utilisateur supprimé avec succès");
-      } catch (err) {
-        const errorMessage =
-          err instanceof Error ? err.message : "Erreur lors de la suppression";
-        setError(errorMessage);
-        console.error("Erreur lors de la suppression:", err);
-        // Recharger les données en cas d'erreur
-        await fetchUsers();
-      } finally {
-        setIsDeleting(null);
-      }
-    }
-  };
 
   const handleDeleteMultiple = async () => {
     if (selectedUsers.length === 0) {
@@ -652,8 +630,15 @@ export default function AdminUsersPage() {
         </div>
       )}
 
-      {/* Search Bar */}
-      <div className="flex gap-2">
+      <UserStatsGrid
+        stats={stats}
+        isLoading={statsLoading}
+        activeRoleFilter={filterRole}
+        onRoleFilterChange={setFilterRole}
+      />
+
+      {/* Search Bar after Summary */}
+      <div className="mt-6 flex gap-2">
         <div className="flex-1 relative">
           <Search
             size={18}
@@ -669,8 +654,6 @@ export default function AdminUsersPage() {
           />
         </div>
       </div>
-
-      <UserStatsGrid stats={stats} isLoading={statsLoading} />
 
       {/* Users Table */}
       <Table
@@ -696,7 +679,6 @@ export default function AdminUsersPage() {
           <Table.HeadCell>Statut</Table.HeadCell>
           {/* <Table.HeadCell>Dernière Connexion</Table.HeadCell> */}
           <Table.HeadCell>Créé le</Table.HeadCell>
-          <Table.HeadCell>Actions</Table.HeadCell>
         </Table.Head>
         <Table.Body>
           {loading ? (
@@ -759,51 +741,6 @@ export default function AdminUsersPage() {
                 </Table.Cell>
                 {/* <Table.Cell>{user.lastLogin}</Table.Cell> */}
                 <Table.Cell>{formatDate(user.createdAt)}</Table.Cell>
-                <Table.Cell onClick={(e: React.MouseEvent<HTMLElement>) => e.stopPropagation()}>
-                  <div className="relative">
-                    <button
-                      onClick={(e: React.MouseEvent<HTMLButtonElement>) => {
-                        e.stopPropagation();
-                        setOpenMenuUserId(openMenuUserId === user.id ? null : user.id);
-                      }}
-                      className="inline-flex items-center gap-2 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md transition-colors text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
-                      title="Gérer"
-                      disabled={loading}
-                    >
-                      <Settings size={16} className={`transition-transform ${openMenuUserId === user.id ? 'rotate-180' : ''}`} />
-                      Gérer
-                    </button>
-
-                    {openMenuUserId === user.id && (
-                      <div className="absolute right-0 top-full mt-2 z-50 bg-white rounded-lg border border-gray-200 shadow-lg min-w-[150px]">
-                        <button
-                          onClick={(ev: React.MouseEvent<HTMLButtonElement>) => {
-                            ev.stopPropagation();
-                              router.push(`/admin/users/${user.id}/edit`);
-                            setOpenMenuUserId(null);
-                          }}
-                          disabled={loading || !user.id}
-                          className="w-full text-left px-4 py-2.5 hover:bg-gray-50 flex items-center gap-2 text-sm text-gray-700 border-b border-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          <Edit size={16} />
-                          Modifier
-                        </button>
-                        <button
-                          onClick={(ev: React.MouseEvent<HTMLButtonElement>) => {
-                            ev.stopPropagation();
-                            handleDelete(user.id);
-                            setOpenMenuUserId(null);
-                          }}
-                          disabled={loading}
-                          className="w-full text-left px-4 py-2.5 hover:bg-red-50 flex items-center gap-2 text-sm text-red-600 disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          <Trash size={16} />
-                          Supprimer
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </Table.Cell>
               </Table.Row>
                 );
               })()

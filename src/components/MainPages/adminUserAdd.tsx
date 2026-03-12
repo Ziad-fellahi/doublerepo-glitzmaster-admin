@@ -1,11 +1,12 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Button from '@/components/Button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { createAdminUser } from '@/services/adminUsers';
+import { Shield, User, ArrowLeft } from 'lucide-react';
 
 interface CreateAdminUserForm {
   prenom: string;
@@ -17,13 +18,6 @@ interface CreateAdminUserForm {
 
 export default function AdminUserAddPage() {
   const router = useRouter();
-
-  useEffect(() => {
-    const main = document.querySelector('main');
-    if (!main) return;
-    main.style.overflow = 'hidden';
-    return () => { main.style.overflow = ''; };
-  }, []);
 
   const [formData, setFormData] = useState<CreateAdminUserForm>({
     prenom: '',
@@ -67,6 +61,11 @@ export default function AdminUserAddPage() {
       }
       if (!formData.password.trim()) {
         setError('Le mot de passe est requis');
+        setIsLoading(false);
+        return;
+      }
+      if (formData.password.trim().length < 8) {
+        setError('Le mot de passe doit faire au moins 8 caractères');
         setIsLoading(false);
         return;
       }
@@ -120,7 +119,7 @@ export default function AdminUserAddPage() {
   };
 
   return (
-    <div className="relative">
+    <div className="relative overflow-hidden">
       {/* Background Gradient */}
       <div className="pointer-events-none fixed inset-0 z-0 opacity-50">
         <div className="absolute inset-0 bg-gradient-to-br from-purple-200 via-white to-blue-200" />
@@ -128,11 +127,22 @@ export default function AdminUserAddPage() {
 
       {/* Main Content */}
       <div className="relative z-10 flex items-center justify-center min-h-[calc(100vh-9rem)]">
-        <div className="w-full max-w-2xl bg-white rounded-lg shadow-lg p-8">
+        <div className="w-full max-w-2xl">
+          {/* Back button */}
+          <button
+            type="button"
+            onClick={() => router.push('/admin/users')}
+            className="mb-3 flex items-center gap-1.5 text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-100 px-3 py-1.5 rounded-lg transition-colors"
+          >
+            <ArrowLeft size={15} />
+            Retour à la liste
+          </button>
+
+          <div className="bg-white rounded-lg shadow-lg p-5">
           {/* Header */}
-          <div className="mb-8">
-            <h1 className="text-3xl font-bold text-gray-900">Ajouter un Utilisateur</h1>
-            <p className="text-gray-600 mt-2">Remplissez le formulaire pour créer un nouvel utilisateur administrateur</p>
+          <div className="mb-4">
+            <h1 className="text-xl font-bold text-gray-900">Ajouter un Utilisateur</h1>
+            <p className="text-gray-500 text-sm mt-1">Créez un nouvel utilisateur administrateur</p>
           </div>
 
           {/* Error Message */}
@@ -143,7 +153,7 @@ export default function AdminUserAddPage() {
           )}
 
           {/* Form */}
-          <form onSubmit={handleSubmit} className="space-y-6">
+          <form onSubmit={handleSubmit} className="space-y-4">
             {/* Name Fields */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
@@ -210,26 +220,69 @@ export default function AdminUserAddPage() {
             </div>
 
             {/* Role Field */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <Label htmlFor="role" className="block text-sm font-medium text-gray-700 mb-2">
-                  Rôle <span className="text-red-500">*</span>
-                </Label>
-                <select
-                  id="role"
-                  value={formData.role}
-                  onChange={(e) => handleChange('role', e.target.value as 'SUPER_ADMIN' | 'OWNER')}
+            <div>
+              <Label className="block text-sm font-medium text-gray-700 mb-3">
+                Rôle <span className="text-red-500">*</span>
+              </Label>
+              <div className="grid grid-cols-2 gap-3">
+                {/* SUPER_ADMIN */}
+                <button
+                  type="button"
+                  onClick={() => handleChange('role', 'SUPER_ADMIN')}
                   disabled={isLoading}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                  className={`flex items-center gap-3 p-3 rounded-xl border-2 transition-all ${
+                    formData.role === 'SUPER_ADMIN'
+                      ? 'border-orange-400 bg-orange-50 shadow-sm'
+                      : 'border-gray-200 bg-white hover:border-orange-200 hover:bg-orange-50/40'
+                  }`}
                 >
-                  <option value="SUPER_ADMIN">🛡️ Super Admin</option>
-                  <option value="OWNER">👤 Propriétaire</option>
-                </select>
+                  <div className={`p-2 rounded-lg ${
+                    formData.role === 'SUPER_ADMIN' ? 'bg-orange-100' : 'bg-gray-100'
+                  }`}>
+                    <Shield size={20} className={formData.role === 'SUPER_ADMIN' ? 'text-orange-700' : 'text-gray-400'} />
+                  </div>
+                  <div className="text-left">
+                    <p className={`text-sm font-semibold ${
+                      formData.role === 'SUPER_ADMIN' ? 'text-orange-800' : 'text-gray-600'
+                    }`}>Super Admin</p>
+                    <p className="text-xs text-gray-400">Accès total</p>
+                  </div>
+                  {formData.role === 'SUPER_ADMIN' && (
+                    <div className="ml-auto w-2 h-2 rounded-full bg-orange-500" />
+                  )}
+                </button>
+
+                {/* OWNER */}
+                <button
+                  type="button"
+                  onClick={() => handleChange('role', 'OWNER')}
+                  disabled={isLoading}
+                  className={`flex items-center gap-3 p-3 rounded-xl border-2 transition-all ${
+                    formData.role === 'OWNER'
+                      ? 'border-purple-400 bg-purple-50 shadow-sm'
+                      : 'border-gray-200 bg-white hover:border-purple-200 hover:bg-purple-50/40'
+                  }`}
+                >
+                  <div className={`p-2 rounded-lg ${
+                    formData.role === 'OWNER' ? 'bg-purple-100' : 'bg-gray-100'
+                  }`}>
+                    <User size={20} className={formData.role === 'OWNER' ? 'text-purple-700' : 'text-gray-400'} />
+                  </div>
+                  <div className="text-left">
+                    <p className={`text-sm font-semibold ${
+                      formData.role === 'OWNER' ? 'text-purple-800' : 'text-gray-600'
+                    }`}>Propriétaire</p>
+                    <p className="text-xs text-gray-400">Gère son école</p>
+                  </div>
+                  {formData.role === 'OWNER' && (
+                    <div className="ml-auto w-2 h-2 rounded-full bg-purple-500" />
+                  )}
+                </button>
               </div>
             </div>
 
             {/* Action Buttons */}
-            <div className="flex gap-4 pt-6">
+            <div className="flex gap-4 pt-3">
               <Button
                 type="submit"
                 disabled={isLoading}
@@ -247,6 +300,7 @@ export default function AdminUserAddPage() {
               </Button>
             </div>
           </form>
+          </div>
         </div>
       </div>
     </div>
